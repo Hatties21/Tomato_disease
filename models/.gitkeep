@@ -1,0 +1,2 @@
+# This file ensures the models/ directory is tracked by git
+# ML models will be generated here after running train_all_models.py

@@ -1,0 +1,72 @@
+# ==========================================
+# REQUIREMENTS FOR HEALTH PREDICTION APP
+# ==========================================
+# 
+# This file lists all system requirements.
+# For specific service requirements, see:
+# - backend/package.json (Node.js backend)
+# - frontend/package.json (React frontend)
+# - ml_service/requirements.txt (Python ML service)
+#
+# ==========================================
+
+# ==================== SYSTEM REQUIREMENTS ====================
+# Node.js >= 18.0.0
+# Python >= 3.9.0
+# MongoDB >= 5.0
+# npm >= 9.0.0
+# pip >= 21.0.0
+
+# ==================== EXTERNAL TOOLS ====================
+# Tesseract OCR (for OCR functionality)
+# - Windows: https://github.com/UB-Mannheim/tesseract/wiki
+# - macOS: brew install tesseract
+# - Linux: sudo apt-get install tesseract-ocr tesseract-ocr-vie
+
+# Poppler (for PDF processing)
+# - Windows: https://github.com/oschwartz10612/poppler-windows/releases
+# - macOS: brew install poppler
+# - Linux: sudo apt-get install poppler-utils
+
+# ==================== INSTALLATION STEPS ====================
+# 1. Install Node.js dependencies:
+#    npm install
+#    cd backend && npm install
+#    cd frontend && npm install
+#
+# 2. Install Python dependencies:
+#    cd ml_service
+#    python -m venv .venv
+#    source .venv/bin/activate  # or .venv\Scripts\activate on Windows
+#    pip install -r requirements.txt
+#
+# 3. Install Tesseract OCR and Poppler (see links above)
+#
+# 4. Configure paths in ml_service/extract.py
+#
+# 5. Train ML models:
+#    cd ml_service
+#    python train_all_models.py
+#
+# 6. Create environment files:
+#    cp backend/.env.example backend/.env
+#    cp frontend/.env.example frontend/.env
+#    # Edit .env files with your configuration
+#
+# 7. Start services:
+#    - MongoDB: mongod
+#    - ML Service: cd ml_service && python server.py
+#    - Backend: cd backend && npm start
+#    - Frontend: cd frontend && npm start
+
+# ==================== HARDWARE RECOMMENDATIONS ====================
+# RAM: >= 8GB (16GB recommended)
+# CPU: 4 cores or more
+# Disk: >= 10GB free space
+# GPU: Optional (for faster model training)
+
+# ==================== NOTES ====================
+# - All models will be saved in models/ directory (auto-created)
+# - Uploaded files will be saved in backend/uploads/ (auto-created)
+# - Logs will be saved in logs/ directory
+# - Database: MongoDB at mongodb://localhost:27017/health_app

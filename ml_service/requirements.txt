@@ -1,0 +1,14 @@
+flask
+numpy
+pandas
+scikit-learn
+shap
+tensorflow
+Pillow
+opencv-python
+matplotlib
+openpyxl
+reportlab
+pdfminer.six
+pytesseract
+pdf2image

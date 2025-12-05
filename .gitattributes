@@ -1,0 +1,142 @@
+# ==========================================
+# Git Attributes Configuration
+# ==========================================
+# Ensures consistent line endings across platforms
+
+# Auto detect text files and normalize line endings to LF
+* text=auto
+
+# ==================== SOURCE CODE ====================
+# JavaScript
+*.js text eol=lf
+*.jsx text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.json text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+
+# Python
+*.py text eol=lf
+*.pyx text eol=lf
+*.pyi text eol=lf
+*.pyw text eol=lf
+
+# Web
+*.html text eol=lf
+*.css text eol=lf
+*.scss text eol=lf
+*.sass text eol=lf
+*.less text eol=lf
+
+# Config files
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.ini text eol=lf
+*.cfg text eol=lf
+*.conf text eol=lf
+
+# Shell scripts
+*.sh text eol=lf
+*.bash text eol=lf
+*.zsh text eol=lf
+
+# Batch scripts (Windows)
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# ==================== DOCUMENTATION ====================
+*.md text eol=lf
+*.txt text eol=lf
+*.rst text eol=lf
+*.adoc text eol=lf
+
+# ==================== DATA FILES ====================
+*.csv text eol=lf
+*.tsv text eol=lf
+*.sql text eol=lf
+*.xml text eol=lf
+
+# ==================== BINARY FILES ====================
+# Images
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.svg binary
+*.webp binary
+*.bmp binary
+*.tiff binary
+*.tif binary
+
+# Fonts
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+
+# Documents
+*.pdf binary
+*.doc binary
+*.docx binary
+*.xls binary
+*.xlsx binary
+*.ppt binary
+*.pptx binary
+
+# Archives
+*.zip binary
+*.tar binary
+*.gz binary
+*.rar binary
+*.7z binary
+
+# ML Models
+*.pkl binary
+*.h5 binary
+*.keras binary
+*.joblib binary
+*.pt binary
+*.pth binary
+*.onnx binary
+
+# Databases
+*.db binary
+*.sqlite binary
+*.sqlite3 binary
+
+# Media
+*.mp4 binary
+*.mp3 binary
+*.wav binary
+*.avi binary
+*.mov binary
+
+# ==================== SPECIAL HANDLING ====================
+# Package lock files (don't merge)
+package-lock.json -diff
+yarn.lock -diff
+pnpm-lock.yaml -diff
+
+# Jupyter notebooks (use nbdiff)
+*.ipynb diff=jupyternotebook
+
+# ==================== LINGUIST OVERRIDES ====================
+# Exclude from language statistics
+*.csv linguist-generated=true
+*.json linguist-generated=true
+package-lock.json linguist-generated=true
+*.min.js linguist-generated=true
+*.min.css linguist-generated=true
+
+# Mark as documentation
+*.md linguist-documentation=true
+docs/** linguist-documentation=true
+
+# Mark as vendored (third-party)
+node_modules/** linguist-vendored=true
+vendor/** linguist-vendored=true
