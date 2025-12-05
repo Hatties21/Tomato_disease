@@ -1,261 +1,41 @@
-# ==================== DEPENDENCIES ====================
-# Node.js
+# Dependencies
 node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-lerna-debug.log*
-.pnpm-debug.log*
 
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-pip-log.txt
-pip-delete-this-directory.txt
-
-# Virtual Environments
+# Python virtual environments
 .venv/
-.venv_ocr/
 venv/
-ENV/
-env/
-env.bak/
-venv.bak/
-ml_service/.venv/
-ml_service/venv/
+.venv_ocr/
 
-# ==================== ENVIRONMENT VARIABLES ====================
+# Data folder
+data/
+
+# Environment variables
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-.env.production
 backend/.env
 frontend/.env
 
-# ==================== BUILD OUTPUTS ====================
-# Frontend build
-frontend/build/
-frontend/dist/
-frontend/.cache/
+# Logs
+*.log
+logs/
 
-# Backend build
-backend/build/
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Build outputs (optional)
+frontend/build/
 backend/dist/
 
-# ==================== LOGS ====================
-logs/
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-lerna-debug.log*
-ml_service.log
-backend/logs/
-frontend/logs/
-
-# ==================== UPLOADED FILES ====================
-# User uploads (can be large)
-uploads/
-backend/uploads/
-backend/tmp/
+# Temporary files
 tmp/
-*.pdf
-*.jpg
-*.jpeg
-*.png
-*.bmp
-*.tif
-*.tiff
-*.webp
-
-# Exclude example files
-!data/Ho_So_Benh_An/*.pdf
-!data/images_001/*.jpg
-
-# ==================== ML MODELS & DATA ====================
-# Trained models (too large for git)
-models/*.pkl
-models/*.h5
-models/*.keras
-models/*.joblib
-ml_service/*.pkl
-ml_service/*.h5
-ml_service/*.keras
-ml_service/trained_models/
-ml_service/liver_model.pkl
-
-# Large datasets
-data/*.csv
-data/*.xlsx
-data/*.xls
-data/*.db
-data/*.sqlite
-data/*.sqlite3
-
-# Keep example/small datasets
-!data/README.md
-!data/sample_*.csv
-
-# ==================== DATABASE ====================
-*.db
-*.sqlite
-*.sqlite3
-predictions.db
-data/predictions.db
-
-# ==================== OS FILES ====================
-# macOS
-.DS_Store
-.AppleDouble
-.LSOverride
-._*
-
-# Windows
-Thumbs.db
-Thumbs.db:encryptable
-ehthumbs.db
-ehthumbs_vista.db
-*.stackdump
-[Dd]esktop.ini
-$RECYCLE.BIN/
-
-# Linux
-*~
-.directory
-.Trash-*
-
-# ==================== IDE & EDITORS ====================
-# VSCode
-.vscode/
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-*.code-workspace
-
-# JetBrains IDEs
-.idea/
-*.iml
-*.iws
-*.ipr
-.idea_modules/
-
-# Sublime Text
-*.sublime-project
-*.sublime-workspace
-
-# Vim
-[._]*.s[a-v][a-z]
-[._]*.sw[a-p]
-[._]s[a-rt-v][a-z]
-[._]ss[a-gi-z]
-[._]sw[a-p]
-
-# ==================== TESTING ====================
-coverage/
-.nyc_output/
-*.lcov
-.coverage
-.coverage.*
-htmlcov/
-.pytest_cache/
-.tox/
-.hypothesis/
-
-# ==================== TEMPORARY FILES ====================
-*.tmp
-*.temp
-*.swp
-*.swo
-*~
-.cache/
-.parcel-cache/
-
-# ==================== SENSITIVE INFORMATION ====================
-# Credentials
-ADMIN_CREDENTIALS.md
-backend/ADMIN_CREDENTIALS.md
-credentials.json
-secrets.json
-*.pem
-*.key
-*.cert
-
-# API Keys
-.api_keys
-api_keys.txt
-
-# ==================== DOCUMENTATION ARTIFACTS ====================
-# Generated docs
-docs/_build/
-site/
-
-# Markdown artifacts
-*.md~
-*.md.backup
-
-# ==================== PACKAGE MANAGER ====================
-# npm
-package-lock.json.backup
-.npm/
-
-# yarn
-.yarn/cache
-.yarn/unplugged
-.yarn/build-state.yml
-.yarn/install-state.gz
-.pnp.*
-
-# ==================== MISC ====================
-# Backup files
-*.bak
-*.backup
-*.old
-
-# Archive files (if accidentally created)
-*.zip
-*.tar
-*.tar.gz
-*.rar
-*.7z
-
-# Jupyter Notebooks
-.ipynb_checkpoints/
-*.ipynb
-
-# Python distribution
-*.egg
-*.egg-info/
-dist/
-build/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
-*.manifest
-*.spec
-
-# ==================== KEEP THESE ====================
-# Keep example files
-!.env.example
-!backend/.env.example
-!frontend/.env.example
-
-# Keep README files
-!README.md
-!*/README.md
-
-# Keep gitkeep files
-!.gitkeep
-!**/.gitkeep
+backend/tmp/
+backend/uploads/

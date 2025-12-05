@@ -1,0 +1,455 @@
+/* ===== Top bar ===== */
+.bm-header-top {
+  background: var(--primary-gradient);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+.bm-header-top .bm-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 16px;
+}
+.bm-btn {
+  border-radius: 20px;
+  padding: 6px 16px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  margin-left: 8px;
+}
+.bm-btn-outline {
+  background: transparent;
+  border: 1px solid var(--bm-white);
+  color: var(--bm-white);
+}
+.bm-btn-solid {
+  background: var(--bm-white);
+  border: none;
+  color: var(--bm-green);
+}
+
+/* ===== Mid bar ===== */
+.bm-header-mid {
+  background: var(--bm-white);
+  border-bottom: 1px solid #e0e0e0;
+}
+.bm-mid-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+.bm-logo {
+  height: 40px;
+}
+.bm-slogan {
+  font-family: 'Segoe Script', cursive;
+  font-size: 1.8rem;
+  color: #FFD100;
+}
+.bm-search {
+  display: flex;
+}
+.bm-search input {
+  border: 1px solid #ccc;
+  border-radius: 4px 0 0 4px;
+  padding: 6px 12px;
+}
+.bm-search button {
+  background: var(--bm-green);
+  border: none;
+  border-radius: 0 4px 4px 0;
+  color: var(--bm-white);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+/* ===== Nav bar ===== */
+.bm-header-nav {
+  background: var(--bm-white);
+  border-bottom: 1px solid #e0e0e0;
+}
+.bm-nav-list {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  gap: 24px;
+  padding: 8px 16px;
+}
+.bm-nav-list a {
+  color: var(--bm-green);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+/* ===== Nội dung chính ===== */
+.dashboard-container {
+  max-width: 1200px;
+  margin: 24px auto;
+  background: linear-gradient(to bottom, #f8f9fa 0%, #e9ecef 100%);
+  padding: 32px;
+  border-radius: 16px;
+  min-height: 80vh;
+}
+.dashboard-card {
+  background: white;
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+  padding: 24px;
+  margin-bottom: 24px;
+  transition: var(--transition);
+  border: 1px solid rgba(0,0,0,0.05);
+}
+.dashboard-title {
+  margin-bottom: 16px;
+}
+.dashboard-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.form-wrapper {
+  flex: 1 1 300px;
+}
+.form-label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+.form-input {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+}
+.preview-image {
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+  margin: 16px 0;
+}
+.bm-submit-btn {
+  background: var(--primary-gradient);
+  color: #fff;
+  border: none;
+  padding: 14px 32px;
+  border-radius: 25px;
+  cursor: pointer;
+  margin-top: 12px;
+  font-weight: 600;
+  font-size: 1.1rem;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+  transition: var(--transition);
+  letter-spacing: 0.5px;
+}
+
+.bm-submit-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+}
+.bm-alert {
+  background: #fffbe6;
+  padding: 12px;
+  border-left: 4px solid #ffd666;
+  margin-top: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.bm-refine-btn {
+  background: transparent;
+  border: 1px solid #1890ff;
+  color: #1890ff;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.bm-modal .modal-dialog {
+  max-width: 500px;
+}
+.bm-modal .modal-content {
+  border-radius: 8px;
+}
+.bm-refine-submit {
+  background: #52c41a;
+  color: #fff;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  margin-right: 8px;
+}
+.bm-refine-cancel {
+  background: #f5222d;
+  color: #fff;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* ===== Field Error Styling ===== */
+.field-error {
+  border-color: #dc3545 !important;
+  background-color: #fff5f5;
+}
+
+.field-error-message {
+  color: #dc3545;
+  font-size: 0.875rem;
+  margin-top: 0.25rem;
+  display: block;
+}
+
+/* ===== Loading Spinner ===== */
+.loading-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+}
+
+.loading-spinner {
+  background: white;
+  padding: 2rem;
+  border-radius: 8px;
+  text-align: center;
+}
+
+/* ===== Responsive Design ===== */
+@media (max-width: 768px) {
+  .bm-mid-content {
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+  .bm-nav-list {
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .dashboard-container {
+    padding: 12px;
+    margin: 12px;
+  }
+  
+  .dashboard-grid {
+    flex-direction: column;
+  }
+  
+  .form-wrapper {
+    flex: 1 1 100%;
+  }
+}
+
+/* ===== Card Improvements ===== */
+.dashboard-card:hover {
+  box-shadow: var(--card-shadow-hover);
+  transform: translateY(-2px);
+  border-color: rgba(102, 126, 234, 0.3);
+}
+
+/* ===== Professional Headers ===== */
+.section-header {
+  background: var(--primary-gradient);
+  color: white;
+  padding: 16px 24px;
+  border-radius: 12px 12px 0 0;
+  margin: -24px -24px 24px -24px;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+.section-header h5 {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+/* ===== Gradient Badges ===== */
+.badge-gradient-success {
+  background: var(--success-gradient);
+  color: white;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-weight: 500;
+}
+
+.badge-gradient-danger {
+  background: var(--danger-gradient);
+  color: white;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-weight: 500;
+}
+
+.badge-gradient-warning {
+  background: var(--warning-gradient);
+  color: white;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-weight: 500;
+}
+
+.badge-gradient-info {
+  background: var(--info-gradient);
+  color: white;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-weight: 500;
+}
+
+/* ===== Form Focus States ===== */
+.form-input:focus {
+  outline: none;
+  border-color: var(--bm-green);
+  box-shadow: 0 0 0 0.2rem rgba(0, 108, 53, 0.25);
+}
+
+/* ===== Button Hover States ===== */
+.bm-submit-btn:hover {
+  background: #005028;
+  transition: background 0.3s ease;
+}
+
+.bm-submit-btn:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+
+/* ===== Progress Bar Animations ===== */
+.progress-bar {
+  transition: width 0.6s ease;
+}
+
+/* ===== Alert Animations ===== */
+.bm-alert {
+  animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ===== Enhanced Form Inputs ===== */
+.form-control {
+  border: 2px solid #e9ecef;
+  border-radius: 8px;
+  padding: 10px 14px;
+  transition: var(--transition);
+  font-size: 0.95rem;
+}
+
+.form-control:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.15);
+  outline: none;
+}
+
+.form-control.field-error {
+  border-color: #ee0979;
+  background-color: rgba(238, 9, 121, 0.05);
+}
+
+.form-label {
+  font-weight: 500;
+  color: #495057;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.field-error-message {
+  color: #ee0979;
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+  display: block;
+}
+
+/* ===== Form Sections ===== */
+.form-section {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.form-section-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #495057;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #dee2e6;
+}
+
+/* ===== Progress Indicator ===== */
+.form-progress {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 30px;
+  padding: 0;
+  list-style: none;
+}
+
+.form-progress-step {
+  flex: 1;
+  text-align: center;
+  position: relative;
+  color: #6c757d;
+}
+
+.form-progress-step.active {
+  color: #667eea;
+  font-weight: 600;
+}
+
+.form-progress-step.completed {
+  color: #11998e;
+}
+
+.form-progress-step::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 2px;
+  background: #dee2e6;
+  transform: translateY(-50%);
+  z-index: -1;
+}
+
+.form-progress-step:last-child::after {
+  display: none;
+}
+
+/* ===== Responsive Form Grid ===== */
+@media (max-width: 768px) {
+  .col-md-3 {
+    width: 100%;
+    margin-bottom: 16px;
+  }
+  
+  .professional-card-header {
+    font-size: 1rem;
+    padding: 16px;
+  }
+  
+  .btn-gradient-primary {
+    width: 100%;
+  }
+}
