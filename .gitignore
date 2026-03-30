@@ -57,3 +57,6 @@ antigravity
 docs
 
 data
+# Large model files
+yolo26_phase1_models.zip
+*.zip
