@@ -1,7 +1,6 @@
 // src/pages/Dashboard.js
-import React, { useState, useContext } from 'react';
+import React, { useState } from 'react';
 import api from '../services/api';
-import UserContext from '../UserContext';
 import { Bar } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -209,7 +208,7 @@ const optionsMap = {
 
 
 export default function Dashboard() {
-  const { user } = useContext(UserContext);
+  // No user context - all features are public
   const threshold = 50;
   const [form, setForm] = useState({});
   const [results, setResults] = useState(null);
@@ -505,7 +504,7 @@ export default function Dashboard() {
           return probValue !== null && probValue > 70;
         });
       
-      if (highRisk.length > 0 && user) {
+      if (highRisk.length > 0) {
         const diseases = highRisk.map(([d, p]) => {
           const probValue = typeof p === 'number' ? p : p.probability;
           return `${diseaseLabels[d] || d} (${probValue}%)`;

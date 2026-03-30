@@ -38,6 +38,11 @@ Hệ thống được xây dựng để:
 ### Điểm nổi bật:
 
 ✅ **15+ mô hình ML** cho các bệnh khác nhau (tim mạch, tiểu đường, gan, thận, tâm thần...)  
+✅ **Advanced Cardiopulmonary Diagnosis** - Chẩn đoán tim phổi tiên tiến với multi-modal AI  
+✅ **Explainable AI** - Grad-CAM heatmaps, SHAP values, pathophysiology explanations  
+✅ **Clinical Risk Scores** - Framingham, TIMI, GRACE, CHA2DS2-VASc  
+✅ **Temporal Analysis** - Theo dõi tiến triển bệnh qua thời gian  
+✅ **Comorbidity Detection** - Phát hiện bệnh đồng mắc dựa trên sinh lý bệnh  
 ✅ **OCR thông minh** - Tự động trích xuất dữ liệu từ hồ sơ bệnh án PDF/ảnh  
 ✅ **Real-time notifications** - Thông báo tức thời qua Socket.io  
 ✅ **Modern UI** - Giao diện đẹp với Glassmorphism, animations, dark mode ready  
@@ -573,11 +578,34 @@ GET  /api/me
 
 ### Predictions
 
+#### Basic Mode (Legacy)
 ```http
-POST /api/predict
-GET  /api/predictions
-GET  /api/predictions/:id
-POST /api/export-excel
+POST /api/predict                 # Simple prediction
+GET  /api/predictions             # Get all predictions
+GET  /api/predictions/:id         # Get specific prediction
+POST /api/export-excel            # Export to Excel
+```
+
+#### Advanced Mode (v2.0) 🆕
+```http
+POST /api/diagnose/advanced       # Multi-modal prediction with explainability
+```
+
+**Features:**
+- Multi-modal inputs (X-ray + ECG + Clinical data)
+- Grad-CAM heatmaps for lung diseases
+- SHAP explanations for cardiac risk
+- Clinical risk scores (Framingham, TIMI, GRACE, CHA2DS2-VASc)
+- Comorbidity detection with pathophysiology
+- Urgency classification (Life-threatening/Urgent/Routine)
+- Treatment recommendations
+
+### Temporal Analysis 🆕
+
+```http
+GET  /api/temporal/compare/:patientId           # Compare serial studies
+GET  /api/temporal/trends/:patientId            # Disease progression trends
+GET  /api/temporal/report/:patientId            # Longitudinal report
 ```
 
 ### Records
@@ -594,12 +622,12 @@ POST /records/diagnose
 GET  /api/doctor/dashboard
 GET  /api/doctor/pending-reviews
 GET  /api/doctor/prediction/:id
-POST /api/doctor/review-prediction/:id
+POST /api/doctor/review-prediction/:id          # Extended with explainability review 🆕
 GET  /api/doctor/consultations
 POST /api/doctor/respond-consultation/:id
 ```
 
-### Admin
+### Admin & Monitoring 🆕
 
 ```http
 GET  /api/admin/dashboard
@@ -607,6 +635,8 @@ GET  /api/admin/users
 PUT  /api/admin/users/:id
 DELETE /api/admin/users/:id
 POST /api/admin/verify-doctor/:id
+GET  /api/admin/performance-metrics             # Performance monitoring 🆕
+GET  /api/admin/system-health                   # System health check 🆕
 ```
 
 ### Notifications
@@ -618,11 +648,161 @@ PUT  /api/notifications/:id/read
 PUT  /api/notifications/mark-all-read
 ```
 
+### 📚 Detailed API Documentation
+
+For complete API documentation with request/response examples:
+- [API Documentation](docs/API_DOCUMENTATION.md)
+- [Migration Guide](docs/MIGRATION_GUIDE.md) - Upgrade from v1.0 to v2.0
+
 ---
 
 ## 🤖 ML Models
 
-### Danh sách models:
+### 🎉 Models Sẵn Sàng (Trained & Ready)
+
+Hệ thống đã có **2 models chính** cho chẩn đoán X-quang phổi:
+
+#### 1. Detection Model - YOLOv8n ✅
+
+**File**: `models/lung_detection_yolov8_colab.pt` (6.2 MB)
+
+| Metric | Value | Status |
+|--------|-------|--------|
+| **mAP@0.5** | 55.85% | ✅ Tốt |
+| **Recall** | 62.31% | ✅ Rất tốt (ít bỏ sót) |
+| **Precision** | 55.52% | ✅ Khá tốt |
+| **Speed** | 147 FPS | ✅ Real-time |
+| **Inference Time** | ~6.8ms/image | ✅ Cực nhanh |
+
+**Trained on**: RSNA Pneumonia (6,012 images, 9,544 bounding boxes)  
+**Training time**: 54 phút (Google Colab GPU T4)  
+**Purpose**: Phát hiện và khoanh vùng bất thường trên phổi
+
+**Quick Test**:
+```bash
+yolo detect predict \
+    model=models/lung_detection_yolov8_colab.pt \
+    source=path/to/xray.png \
+    save=True \
+    conf=0.25
+```
+
+#### 2. Classification Model - DenseNet121 ✅
+
+**File**: `models/chest_xray_classification_densenet121.pth` (27.17 MB)
+
+| Metric | Value |
+|--------|-------|
+| **Architecture** | DenseNet121 |
+| **Parameters** | 6.97M |
+| **Classes** | 14 diseases |
+| **Type** | Multi-label |
+| **Pretrained** | ImageNet |
+
+**14 Disease Classes**:
+1. Atelectasis (Xẹp phổi)
+2. Cardiomegaly (Tim to)
+3. Effusion (Tràn dịch màng phổi)
+4. Infiltration (Thâm nhiễm)
+5. Mass (Khối u)
+6. Nodule (Nốt)
+7. Pneumonia (Viêm phổi)
+8. Pneumothorax (Tràn khí màng phổi)
+9. Consolidation (Đông đặc)
+10. Edema (Phù phổi)
+11. Emphysema (Khí phế thũng)
+12. Fibrosis (Xơ phổi)
+13. Pleural_Thickening (Dày màng phổi)
+14. Hernia (Thoát vị)
+
+**Quick Test**:
+```python
+import torch
+from torchvision import models, transforms
+from PIL import Image
+
+# Load model
+checkpoint = torch.load('models/chest_xray_classification_densenet121.pth')
+model = models.densenet121()
+model.classifier = torch.nn.Sequential(
+    torch.nn.Linear(1024, 14),
+    torch.nn.Sigmoid()
+)
+model.load_state_dict(checkpoint['model_state_dict'])
+model.eval()
+
+# Predict
+transform = transforms.Compose([
+    transforms.Resize(256),
+    transforms.CenterCrop(224),
+    transforms.ToTensor(),
+    transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+])
+
+image = Image.open('xray.png').convert('RGB')
+image_tensor = transform(image).unsqueeze(0)
+
+with torch.no_grad():
+    outputs = model(image_tensor)
+
+# Results
+for name, prob in zip(checkpoint['class_names'], outputs[0]):
+    if prob > 0.5:
+        print(f"{name}: {prob:.2%}")
+```
+
+#### 3. Integrated System - DrAid Complete 🚀
+
+Kết hợp cả 2 models để có hệ thống chẩn đoán hoàn chỉnh:
+
+```python
+from ultralytics import YOLO
+import torch
+
+# Load both models
+detection_model = YOLO('models/lung_detection_yolov8_colab.pt')
+classification_model = load_classification_model(
+    'models/chest_xray_classification_densenet121.pth'
+)
+
+def diagnose_xray(image_path):
+    # 1. Detection - Khoanh vùng bất thường
+    detections = detection_model.predict(image_path, conf=0.25)
+    
+    # 2. Classification - Phân loại bệnh
+    diseases = predict_diseases(classification_model, image_path)
+    
+    # 3. Tính priority score (triage)
+    priority_score = calculate_priority(diseases)
+    
+    # 4. Color-coded warning
+    status = 'abnormal' if diseases else 'normal'
+    color = 'red' if diseases else 'green'
+    
+    return {
+        'status': status,
+        'color': color,
+        'detections': detections,
+        'diseases': diseases,
+        'priority': priority_score
+    }
+```
+
+**System Performance**:
+- Total inference time: ~60-80ms
+- Throughput: ~12-15 images/sec
+- Real-time capable: ✅ Yes
+- Memory usage: ~500MB
+
+**Documentation**:
+- [Training Results](COLAB_TRAINING_SUCCESS.md) - Detection model details
+- [Classification Model](PRETRAINED_CLASSIFICATION_MODEL.md) - Classification model info
+- [Complete System](COMPLETE_SYSTEM_READY.md) - Full system overview
+- [Training Guide](GOOGLE_COLAB_TRAINING_GUIDE.md) - How to train on Colab
+
+---
+
+### Danh sách models khác:
 
 | Model | Dataset | Algorithm | Accuracy |
 |-------|---------|-----------|----------|
@@ -630,7 +810,6 @@ PUT  /api/notifications/mark-all-read
 | Heart Disease | heart.csv | Logistic Regression | ~82% |
 | Liver Disease | ILPD.csv | SVM | ~78% |
 | Kidney Disease | kidney_disease.csv | Random Forest | ~95% |
-| Lung Disease | X-ray images | CNN (TensorFlow) | ~88% |
 | Stroke | stroke-data.csv | XGBoost | ~80% |
 | Hypertension | hypertension.csv | Random Forest | ~83% |
 | Gout | gout.csv | Logistic Regression | ~79% |

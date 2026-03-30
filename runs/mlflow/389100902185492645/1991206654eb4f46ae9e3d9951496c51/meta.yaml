@@ -1,0 +1,15 @@
+artifact_uri: file:///C:/Do_An_Tot_Nghiep/runs/mlflow/389100902185492645/1991206654eb4f46ae9e3d9951496c51/artifacts
+end_time: null
+entry_point_name: ''
+experiment_id: '389100902185492645'
+lifecycle_stage: active
+run_id: 1991206654eb4f46ae9e3d9951496c51
+run_name: lung_detection_rsna
+run_uuid: 1991206654eb4f46ae9e3d9951496c51
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1772458016657
+status: 1
+tags: []
+user_id: ADMIN

@@ -1,0 +1,19 @@
+names:
+- Atelectasis
+- Cardiomegaly
+- Effusion
+- Infiltration
+- Mass
+- Nodule
+- Pneumonia
+- Pneumothorax
+- Consolidation
+- Edema
+- Emphysema
+- Fibrosis
+- Pleural_Thickening
+- Hernia
+nc: 14
+path: C:\Do_An_Tot_Nghiep\ml_service\train_model\yolo_training\dataset
+train: train/images
+val: val/images

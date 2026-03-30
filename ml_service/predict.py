@@ -8,8 +8,9 @@ import numpy as np
 import pandas as pd
 import joblib
 from PIL import Image
-from tensorflow.keras.models import load_model
-from tensorflow.keras.preprocessing.image import img_to_array
+# TensorFlow will be imported lazily when needed (only for lung model)
+# from tensorflow.keras.models import load_model
+# from tensorflow.keras.preprocessing.image import img_to_array
 
 # Import config
 from config import *
@@ -76,15 +77,39 @@ def load_pretrained_models():
     # Load Lung X-ray CNN model
     try:
         if LUNG_MODEL_TRAINED.exists():
-            models['lung'] = {
-                'model': load_model(str(LUNG_MODEL_TRAINED)),
-                'type': 'cnn'
-            }
-            logger.info(f"✓ Loaded lung X-ray CNN model")
+            # Lazy import TensorFlow only when lung model is needed
+            try:
+                from tensorflow.keras.models import load_model as tf_load_model
+                models['lung'] = {
+                    'model': tf_load_model(str(LUNG_MODEL_TRAINED)),
+                    'type': 'cnn'
+                }
+                logger.info(f"✓ Loaded lung X-ray CNN model")
+            except ImportError as ie:
+                logger.error(f"TensorFlow not available, skipping lung model: {str(ie)}")
         else:
             logger.warning(f"Lung model not found: {LUNG_MODEL_TRAINED}")
     except Exception as e:
         logger.error(f"Failed to load lung model: {str(e)}")
+    
+    # Load Heart ECG CNN model
+    try:
+        ecg_model_path = MODELS_DIR / "heart_ecg_cnn.keras"
+        if ecg_model_path.exists():
+            # Lazy import TensorFlow only when ECG model is needed
+            try:
+                from tensorflow.keras.models import load_model as tf_load_model
+                models['heart_ecg'] = {
+                    'model': tf_load_model(str(ecg_model_path)),
+                    'type': 'cnn'
+                }
+                logger.info(f"✓ Loaded heart ECG CNN model")
+            except ImportError as ie:
+                logger.error(f"TensorFlow not available, skipping heart ECG model: {str(ie)}")
+        else:
+            logger.info(f"Heart ECG CNN model not found: {ecg_model_path} (optional)")
+    except Exception as e:
+        logger.error(f"Failed to load heart ECG CNN model: {str(e)}")
     
     logger.info(f"Loaded {len(models)}/{len(diseases)+1} models successfully")
     
@@ -223,9 +248,10 @@ def predict(payload):
             errors['diabetes'] = str(e)
             results['diabetes'] = None
 
-    # ========== HEART ==========
+    # ========== HEART (with Clinical Risk Scores and ECG) ==========
     if 'heart' in MODELS and has_physical_data:
         try:
+            # Tabular prediction (existing)
             keys_h = MODELS['heart']['features']
             input_h = {}
             for k in keys_h:
@@ -240,7 +266,142 @@ def predict(payload):
             X_h = MODELS['heart']['scaler'].transform(df_h)
             prob_h = MODELS['heart']['model'].predict_proba(X_h)[0][1] * 100
             results['heart'] = round(prob_h, 2)
-            logger.info(f"✓ Heart: {prob_h:.2f}%")
+            logger.info(f"✓ Heart (tabular): {prob_h:.2f}%")
+            
+            # ECG prediction (if ECG data available)
+            ecg_results = None
+            if 'ecg_signal' in payload or 'ecg_record_path' in payload:
+                try:
+                    from ecg_processing import ECGPreprocessor, extract_ecg_features
+                    
+                    # Check if ECG CNN model is loaded
+                    if 'heart_ecg' in MODELS:
+                        logger.info("Processing ECG signal...")
+                        
+                        # Preprocess ECG signal
+                        preprocessor = ECGPreprocessor(
+                            target_sampling_rate=100,
+                            target_length=1000
+                        )
+                        
+                        if 'ecg_record_path' in payload:
+                            # Load from PTB-XL dataset
+                            ecg_signal = preprocessor.preprocess(payload['ecg_record_path'])
+                        elif 'ecg_signal' in payload:
+                            # Use provided signal (already preprocessed)
+                            ecg_signal = np.array(payload['ecg_signal'])
+                            if ecg_signal.shape != (1000, 12):
+                                logger.warning(f"ECG signal shape mismatch: {ecg_signal.shape}, expected (1000, 12)")
+                                ecg_signal = None
+                        
+                        if ecg_signal is not None:
+                            # Predict arrhythmias
+                            ecg_signal_batch = np.expand_dims(ecg_signal, axis=0)  # Add batch dimension
+                            ecg_predictions = MODELS['heart_ecg']['model'].predict(ecg_signal_batch, verbose=0)[0]
+                            
+                            # ECG class names (12 arrhythmias)
+                            ecg_classes = [
+                                'Normal Sinus Rhythm',
+                                'Atrial Fibrillation',
+                                'Atrial Flutter',
+                                'Supraventricular Tachycardia',
+                                'Ventricular Tachycardia',
+                                'Ventricular Fibrillation',
+                                'First-degree AV Block',
+                                'Second-degree AV Block',
+                                'Third-degree AV Block',
+                                'Left Bundle Branch Block',
+                                'Right Bundle Branch Block',
+                                'Premature Ventricular Contractions'
+                            ]
+                            
+                            # Create ECG results dictionary
+                            ecg_results = {
+                                'arrhythmias': {
+                                    ecg_classes[i]: round(float(ecg_predictions[i]) * 100, 2)
+                                    for i in range(len(ecg_classes))
+                                },
+                                'detected_arrhythmias': [
+                                    ecg_classes[i] for i in range(len(ecg_classes))
+                                    if ecg_predictions[i] > 0.5
+                                ]
+                            }
+                            
+                            # Extract ECG features
+                            ecg_features = extract_ecg_features(ecg_signal)
+                            ecg_results['features'] = ecg_features
+                            
+                            # Add to explanations
+                            explanations['ecg_analysis'] = ecg_results
+                            
+                            logger.info(f"✓ ECG analysis completed: {len(ecg_results['detected_arrhythmias'])} arrhythmias detected")
+                            for arrhythmia in ecg_results['detected_arrhythmias']:
+                                logger.info(f"  - {arrhythmia}: {ecg_results['arrhythmias'][arrhythmia]:.2f}%")
+                    else:
+                        logger.info("ECG CNN model not loaded, skipping ECG analysis")
+                
+                except ImportError as ie:
+                    logger.warning(f"ECG processing not available: {str(ie)}")
+                except Exception as e:
+                    logger.warning(f"ECG analysis failed: {str(e)}")
+            
+            # Calculate clinical risk scores if sufficient data available
+            try:
+                from clinical_risk_scores import ClinicalRiskScores
+                
+                risk_calculator = ClinicalRiskScores()
+                
+                # Prepare patient data for risk scores
+                patient_data = {
+                    'age': age,
+                    'gender': 'M' if gender_val == 1 else 'F'
+                }
+                
+                # Add data for Framingham if available
+                if all(k in payload for k in ['chol', 'thalach', 'trestbps']):
+                    patient_data.update({
+                        'total_cholesterol': float(payload.get('chol', 200)),
+                        'hdl_cholesterol': float(payload.get('hdl', 50)),  # Estimate if not available
+                        'systolic_bp': float(payload.get('trestbps', 120)),
+                        'is_smoker': payload.get('is_smoker', False),
+                        'has_diabetes': results.get('diabetes', 0) > 50,  # Use diabetes prediction
+                        'on_bp_medication': payload.get('on_bp_medication', False)
+                    })
+                
+                # Add AFib status for CHA2DS2-VASc (from ECG if available)
+                has_afib = False
+                if ecg_results and 'Atrial Fibrillation' in ecg_results['detected_arrhythmias']:
+                    has_afib = True
+                elif payload.get('has_atrial_fibrillation', False):
+                    has_afib = True
+                
+                patient_data['has_atrial_fibrillation'] = has_afib
+                if has_afib:
+                    patient_data.update({
+                        'has_chf': payload.get('has_chf', False),
+                        'has_hypertension': payload.get('has_hypertension', False),
+                        'has_stroke_tia': payload.get('has_stroke_tia', False),
+                        'has_vascular_disease': payload.get('has_vascular_disease', False),
+                        'has_diabetes': results.get('diabetes', 0) > 50
+                    })
+                
+                # Calculate all applicable risk scores
+                risk_scores = risk_calculator.calculate_all_risk_scores(patient_data)
+                
+                # Add risk scores to explanations
+                if risk_scores:
+                    explanations['heart_risk_scores'] = risk_scores
+                    logger.info(f"✓ Calculated {len(risk_scores)} clinical risk scores")
+                    
+                    # Log key risk scores
+                    for score_name, score_data in risk_scores.items():
+                        logger.info(f"  {score_name.upper()}: {score_data['score']} ({score_data['risk_category']})")
+                
+            except ImportError as ie:
+                logger.warning(f"Clinical risk scores not available: {str(ie)}")
+            except Exception as e:
+                logger.warning(f"Could not calculate risk scores: {str(e)}")
+            
         except Exception as e:
             logger.error(f"✗ Heart prediction error: {str(e)}")
             errors['heart'] = str(e)
@@ -276,20 +437,103 @@ def predict(payload):
             errors['liver'] = str(e)
             results['liver'] = None
 
-    # ========== LUNG (X-ray CNN) ==========
+    # ========== LUNG (X-ray CNN with Advanced Pipeline) ==========
     if 'lung' in MODELS:
         try:
             img_path = payload.get('xray_path') or payload.get('xray_image')
             if img_path and os.path.exists(img_path):
-                im = Image.open(img_path).convert('RGB').resize(LUNG_IMG_SIZE)
-                arr = img_to_array(im) / 255.0
-                preds = MODELS['lung']['model'].predict(np.expand_dims(arr, 0), verbose=0)[0]
-                results['lung'] = round(float(np.max(preds)) * 100, 2)
-                logger.info(f"Lung prediction: {results['lung']:.2f}%")
+                # Use advanced lung prediction pipeline
+                try:
+                    from pipelines.lung_prediction_pipeline import LungPredictionPipeline
+                    
+                    # Prepare patient metadata
+                    patient_metadata = {
+                        'patient_id': payload.get('patient_id'),
+                        'patient_age': int(age) if age else None,
+                        'patient_gender': 'M' if gender_val == 1 else 'F',
+                        'view_position': payload.get('view_position', 'PA')
+                    }
+                    
+                    # Initialize pipeline (will use existing model if available)
+                    pipeline = LungPredictionPipeline()
+                    
+                    # Make complete prediction with explainability
+                    prediction_result = pipeline.predict_complete(img_path, patient_metadata)
+                    
+                    # Extract highest confidence for backward compatibility (lung probability field)
+                    # This should be the maximum confidence across all detections
+                    if prediction_result.detections:
+                        # Get highest confidence (excluding "No Finding" if present)
+                        max_conf = prediction_result.max_confidence
+                        results['lung'] = round(max_conf * 100, 2)
+                    else:
+                        results['lung'] = 0.0
+                    
+                    # Build detailed predictions dictionary from detections
+                    lung_predictions = {}
+                    for detection in prediction_result.detections:
+                        disease = detection.disease_name
+                        conf = detection.confidence * 100
+                        # Keep highest confidence if multiple detections of same disease
+                        if disease not in lung_predictions or conf > lung_predictions[disease]:
+                            lung_predictions[disease] = round(conf, 2)
+                    
+                    # Build top 5 list sorted by confidence
+                    top_5 = sorted(lung_predictions.items(), key=lambda x: x[1], reverse=True)[:5]
+                    
+                    # Build bounding boxes list for backward compatibility
+                    bounding_boxes = []
+                    for detection in prediction_result.detections:
+                        bounding_boxes.append({
+                            'disease': detection.disease_name,
+                            'bbox': detection.bbox,
+                            'confidence': round(detection.confidence, 3)
+                        })
+                    
+                    # Add detailed lung results to explanations (additive changes)
+                    explanations['lung'] = {
+                        'method': 'advanced_pipeline',
+                        'predictions': lung_predictions,
+                        'top_5': top_5,
+                        'bounding_boxes': bounding_boxes,
+                        'triage_level': prediction_result.triage_level,
+                        'triage_priority_score': prediction_result.triage_priority_score,
+                        'heatmaps': prediction_result.heatmaps,
+                        'performance': {
+                            'inference_time_ms': round(prediction_result.inference_time_ms, 1),
+                            'preprocessing_time_ms': round(prediction_result.preprocessing_time_ms, 1),
+                            'postprocessing_time_ms': round(prediction_result.postprocessing_time_ms, 1),
+                            'total_time_ms': round(prediction_result.total_time_ms, 1)
+                        }
+                    }
+                    
+                    logger.info(f"✓ Lung (advanced): {results['lung']:.2f}%")
+                    logger.info(f"  Detections: {len(prediction_result.detections)}")
+                    logger.info(f"  Triage: {prediction_result.triage_level}")
+                    logger.info(f"  Top diseases: {', '.join([f'{d}:{p:.1f}%' for d, p in top_5[:3]])}")
+                    
+                except ImportError as ie:
+                    # Fallback to basic prediction if pipeline not available
+                    logger.warning(f"Advanced pipeline not available, using basic prediction: {str(ie)}")
+                    try:
+                        from tensorflow.keras.preprocessing.image import img_to_array as tf_img_to_array
+                        im = Image.open(img_path).convert('RGB').resize(LUNG_IMG_SIZE)
+                        arr = tf_img_to_array(im) / 255.0
+                        preds = MODELS['lung']['model'].predict(np.expand_dims(arr, 0), verbose=0)[0]
+                        results['lung'] = round(float(np.max(preds)) * 100, 2)
+                        explanations['lung'] = {'method': 'basic_fallback'}
+                        logger.info(f"✓ Lung (basic): {results['lung']:.2f}%")
+                    except ImportError:
+                        logger.error("TensorFlow not available, cannot process lung X-ray")
+                        results['lung'] = None
+                        errors['lung'] = "TensorFlow not available"
+                    
             else:
                 results['lung'] = None
+                logger.info("Lung prediction skipped: No X-ray image provided")
         except Exception as e:
-            logger.error(f"Lung prediction error: {str(e)}")
+            logger.error(f"✗ Lung prediction error: {str(e)}")
+            errors['lung'] = str(e)
             results['lung'] = None
 
     # ========== CKD ==========
@@ -747,16 +991,20 @@ if __name__ == '__main__':
 
 def generate_treatment_recommendations(results, input_data):
     """
-    Generate treatment recommendations based on prediction results
+    Generate evidence-based treatment recommendations based on prediction results
     
     Args:
         results: Dictionary of disease predictions with probabilities
-        input_data: Original input data (for personalization)
+        input_data: Original input data (for personalization and contraindication checking)
     
     Returns:
-        dict: Treatment recommendations for each disease
+        dict: Treatment recommendations for each disease with contraindication checking
     """
-    from config import TREATMENT_GUIDELINES, RISK_THRESHOLDS, DRUG_INTERACTIONS
+    from config import (
+        TREATMENT_GUIDELINES,
+        RISK_THRESHOLDS,
+        check_drug_contraindications
+    )
     
     recommendations = {}
     
@@ -768,6 +1016,26 @@ def generate_treatment_recommendations(results, input_data):
             return 'medium_risk'
         else:
             return 'high_risk'
+    
+    # Extract patient data for contraindication checking
+    patient_data = {
+        'allergies': input_data.get('allergies', []),
+        'comorbidities': [],
+        'current_medications': input_data.get('current_medications', [])
+    }
+    
+    # Build comorbidities list from detected diseases
+    for disease, value in results.items():
+        if isinstance(value, dict):
+            probability = value.get('probability', 0)
+        elif isinstance(value, (int, float)):
+            probability = value
+        else:
+            continue
+        
+        # Add high-probability diseases to comorbidities
+        if probability > 70:
+            patient_data['comorbidities'].append(disease.replace('_', ' ').title())
     
     # Process each disease prediction
     for disease, value in results.items():
@@ -794,26 +1062,29 @@ def generate_treatment_recommendations(results, input_data):
         if disease in TREATMENT_GUIDELINES:
             guidelines = TREATMENT_GUIDELINES[disease].get(risk_level, {})
             
+            # Extract medications
+            medications = guidelines.get('medications', [])
+            
+            # Check for contraindications if medications are recommended
+            contraindication_result = None
+            if medications:
+                contraindication_result = check_drug_contraindications(medications, patient_data)
+            
             recommendations[disease] = {
                 'probability': probability,
                 'risk_level': risk_level.replace('_risk', '').capitalize(),
                 'lifestyle_changes': guidelines.get('lifestyle', []),
                 'monitoring': guidelines.get('monitoring', []),
-                'medications': guidelines.get('medications', []),
+                'medications': medications,
                 'urgency': 'high' if risk_level == 'high_risk' else 'medium' if risk_level == 'medium_risk' else 'low'
             }
             
-            # Add drug interaction warnings if medications are recommended
-            if guidelines.get('medications'):
-                warnings = []
-                for med in guidelines.get('medications', []):
-                    med_lower = med.lower()
-                    for drug, interaction in DRUG_INTERACTIONS.items():
-                        if drug in med_lower:
-                            warnings.append(interaction['warning'])
-                
-                if warnings:
-                    recommendations[disease]['drug_warnings'] = warnings
+            # Add contraindication information if available
+            if contraindication_result:
+                recommendations[disease]['safe_medications'] = contraindication_result['safe_medications']
+                recommendations[disease]['contraindicated_medications'] = contraindication_result['contraindicated_medications']
+                recommendations[disease]['drug_warnings'] = contraindication_result['warnings']
+                recommendations[disease]['alternative_medications'] = contraindication_result['alternatives']
     
     # Add mental health recommendations
     for disease in ['depression', 'anxiety']:
@@ -835,6 +1106,32 @@ def generate_treatment_recommendations(results, input_data):
                     'medications': guidelines.get('medications', []),
                     'urgency': 'high' if risk_level == 'high_risk' else 'medium' if risk_level == 'medium_risk' else 'low',
                     'note': 'Tham vấn tâm lý là rất quan trọng. Đừng ngần ngại tìm kiếm sự hỗ trợ chuyên nghiệp.'
+                }
+    
+    # Add advanced cardiopulmonary recommendations if available
+    # Check for STEMI (from ECG analysis or risk scores)
+    if 'ecg_analysis' in input_data:
+        ecg_results = input_data['ecg_analysis']
+        if isinstance(ecg_results, dict):
+            detected_arrhythmias = ecg_results.get('detected_arrhythmias', [])
+            # Check for life-threatening arrhythmias
+            if any(arr in ['Ventricular Tachycardia', 'Ventricular Fibrillation'] for arr in detected_arrhythmias):
+                recommendations['life_threatening_arrhythmia'] = {
+                    'urgency': 'immediate',
+                    'immediate_actions': TREATMENT_GUIDELINES.get('stemi', {}).get('immediate_actions', []),
+                    'note': '⚠️ EMERGENCY: Life-threatening arrhythmia detected. Immediate medical attention required.'
+                }
+    
+    # Check for high-risk NSTEMI (from risk scores)
+    if 'heart_risk_scores' in input_data:
+        risk_scores = input_data['heart_risk_scores']
+        if isinstance(risk_scores, dict):
+            grace_score = risk_scores.get('grace', {}).get('score', 0)
+            if grace_score > 140:
+                recommendations['high_risk_nstemi'] = {
+                    'urgency': 'urgent',
+                    'invasive_strategy': TREATMENT_GUIDELINES.get('nstemi', {}).get('invasive_strategy', {}),
+                    'note': '⚠️ High-risk NSTEMI: Early invasive strategy recommended within 24 hours.'
                 }
     
     return recommendations

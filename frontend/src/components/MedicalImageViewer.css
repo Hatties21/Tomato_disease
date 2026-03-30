@@ -1,0 +1,164 @@
+/* Medical Image Viewer Styles */
+
+.medical-image-viewer {
+  background: #fff;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  margin-bottom: 20px;
+}
+
+.viewer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+  padding-bottom: 15px;
+  border-bottom: 2px solid #e9ecef;
+}
+
+.viewer-header h3 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #2c3e50;
+}
+
+.viewer-controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.viewer-controls button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.zoom-level {
+  font-weight: 600;
+  color: #495057;
+  padding: 0 10px;
+}
+
+.viewer-container {
+  position: relative;
+  background: #000;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.image-canvas-wrapper {
+  position: relative;
+  width: 100%;
+  height: 500px;
+}
+
+.image-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.heatmap-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.loading-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+}
+
+.heatmap-selector {
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 4px;
+}
+
+.heatmap-selector h5 {
+  margin-bottom: 5px;
+  font-size: 1.1rem;
+  color: #2c3e50;
+}
+
+.heatmap-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.heatmap-buttons button {
+  text-transform: capitalize;
+  font-size: 0.875rem;
+}
+
+.viewer-instructions {
+  padding: 10px;
+  background: #e7f3ff;
+  border-left: 4px solid #0d6efd;
+  border-radius: 4px;
+}
+
+.viewer-instructions i {
+  margin-right: 5px;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .viewer-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .viewer-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .image-canvas-wrapper {
+    height: 300px;
+  }
+
+  .heatmap-buttons {
+    justify-content: center;
+  }
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+  .medical-image-viewer {
+    background: #1e1e1e;
+    color: #e0e0e0;
+  }
+
+  .viewer-header {
+    border-bottom-color: #333;
+  }
+
+  .viewer-header h3 {
+    color: #e0e0e0;
+  }
+
+  .heatmap-selector {
+    background: #2a2a2a;
+  }
+
+  .heatmap-selector h5 {
+    color: #e0e0e0;
+  }
+
+  .viewer-instructions {
+    background: #1a3a52;
+    border-left-color: #4a9eff;
+    color: #e0e0e0;
+  }
+}

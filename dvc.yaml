@@ -1,0 +1,100 @@
+# DVC Pipeline for Advanced Cardiopulmonary Diagnosis System
+# This file defines the training pipelines for all models
+
+stages:
+  # Lung Disease Detection Pipeline
+  lung_data_ingestion:
+    cmd: python ml_service/components/lung_data_ingestion.py
+    deps:
+      - ml_service/components/lung_data_ingestion.py
+      - data/Data_Entry_2017.csv
+    outs:
+      - Artifacts/lung_raw_data.csv
+      - Artifacts/lung_train_data.csv
+      - Artifacts/lung_val_data.csv
+      - Artifacts/lung_test_data.csv
+
+  lung_data_transformation:
+    cmd: python ml_service/components/lung_data_transformation.py
+    deps:
+      - ml_service/components/lung_data_transformation.py
+      - Artifacts/lung_train_data.csv
+      - Artifacts/lung_val_data.csv
+      - Artifacts/lung_test_data.csv
+    outs:
+      - Artifacts/lung_preprocessor.pkl
+
+  lung_model_training:
+    cmd: python ml_service/components/lung_model_trainer.py
+    deps:
+      - ml_service/components/lung_model_trainer.py
+      - Artifacts/lung_train_data.csv
+      - Artifacts/lung_val_data.csv
+      - Artifacts/lung_preprocessor.pkl
+    outs:
+      - models/lung_model_advanced.keras
+    metrics:
+      - Artifacts/lung_metrics.json:
+          cache: false
+
+  # Heart Disease Detection Pipeline (ECG + Tabular)
+  heart_data_ingestion:
+    cmd: python ml_service/components/heart_data_ingestion.py
+    deps:
+      - ml_service/components/heart_data_ingestion.py
+      - data/heart.csv
+    outs:
+      - Artifacts/heart_raw_data.csv
+      - Artifacts/heart_train_data.csv
+      - Artifacts/heart_val_data.csv
+      - Artifacts/heart_test_data.csv
+
+  heart_data_transformation:
+    cmd: python ml_service/components/heart_data_transformation.py
+    deps:
+      - ml_service/components/heart_data_transformation.py
+      - Artifacts/heart_train_data.csv
+      - Artifacts/heart_val_data.csv
+      - Artifacts/heart_test_data.csv
+    outs:
+      - Artifacts/heart_preprocessor.pkl
+
+  heart_model_training:
+    cmd: python ml_service/components/heart_model_trainer.py
+    deps:
+      - ml_service/components/heart_model_trainer.py
+      - Artifacts/heart_train_data.csv
+      - Artifacts/heart_val_data.csv
+      - Artifacts/heart_preprocessor.pkl
+    outs:
+      - models/heart_tabular.pkl
+      - models/heart_ecg_cnn.keras
+      - models/heart_fusion.keras
+    metrics:
+      - Artifacts/heart_metrics.json:
+          cache: false
+
+  # Multi-Modal Fusion Pipeline
+  fusion_model_training:
+    cmd: python ml_service/train_model/train_fusion_model.py
+    deps:
+      - ml_service/train_model/train_fusion_model.py
+      - models/lung_model_advanced.keras
+      - models/heart_tabular.pkl
+      - models/heart_ecg_cnn.keras
+    outs:
+      - models/fusion_model.pth
+    metrics:
+      - Artifacts/fusion_metrics.json:
+          cache: false
+
+# Plots for visualization (optional)
+plots:
+  - Artifacts/lung_training_history.csv:
+      x: epoch
+      y: accuracy
+      title: Lung Model Training Accuracy
+  - Artifacts/heart_training_history.csv:
+      x: epoch
+      y: accuracy
+      title: Heart Model Training Accuracy

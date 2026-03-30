@@ -1,0 +1,55 @@
+# Add patterns of files dvc should ignore, which could improve
+# the performance. Learn more at
+# https://dvc.org/doc/user-guide/dvcignore
+
+# Ignore Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Ignore virtual environments
+.venv/
+.venv_ocr/
+venv/
+ENV/
+env/
+
+# Ignore node modules
+node_modules/
+
+# Ignore logs
+logs/
+*.log
+
+# Ignore temporary files
+tmp/
+temp/
+*.tmp
+
+# Ignore IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Ignore OS files
+.DS_Store
+Thumbs.db
+
+# Ignore build artifacts
+build/
+dist/
+*.egg-info/
+
+# Ignore uploaded files (will be tracked separately if needed)
+backend/uploads/
+
+# Ignore model artifacts (will be tracked with DVC)
+# models/*.pkl
+# models/*.keras
+# models/*.pth
+
+# Ignore small CSV files (already in git)
+# Large datasets will be tracked with DVC

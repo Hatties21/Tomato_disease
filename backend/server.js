@@ -1,11 +1,8 @@
 // server.js
-// Node.js backend for Health Prediction App with Python-CLI integration (synchronous call)
+// Node.js backend for AI Inference Only (No MongoDB, No Auth)
 
 const express = require('express');
-const mongoose = require('mongoose');
-const session = require('express-session');
-const MongoStore = require('connect-mongo');
-const bcrypt = require('bcrypt');
+// const mongoose = require('mongoose'); // DISABLED - No MongoDB needed
 const cors = require('cors');
 const multer = require('multer');
 const fs = require('fs');
@@ -13,29 +10,30 @@ const path = require('path');
 const ExcelJS = require('exceljs');
 const { spawn } = require('child_process');
 const { createServer } = require('http');
-const { Server } = require('socket.io');
+// const { Server } = require('socket.io'); // DISABLED - No Socket.io needed
 require('dotenv').config();
 
 const app = express();
 const httpServer = createServer(app);
 
-// CORS setup for React frontend
+// CORS setup for React frontend - Allow all origins
 const corsOptions = {
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
-  credentials: true
+  origin: '*',
+  credentials: false
 };
 app.use(cors(corsOptions));
-
-// Socket.io setup with CORS
-const io = new Server(httpServer, {
-  cors: corsOptions
-});
 
 // Body parsers
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// MongoDB connection and session store
+// Serve static files (heatmaps, xrays)
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// ========== MongoDB DISABLED ==========
+// MongoDB connection removed - AI inference only mode
+// No database needed for X-ray detection
+/*
 mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/health_app', {
   useNewUrlParser: true,
   useUnifiedTopology: true
@@ -43,35 +41,11 @@ mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/health_app'
 const db = mongoose.connection;
 db.on('connected', () => console.log('✅ MongoDB connected'));
 db.on('error', err => console.error('❌ MongoDB error:', err));
+*/
 
-// ✅ Validate SESSION_SECRET (CRITICAL SECURITY)
-const SESSION_SECRET = process.env.SESSION_SECRET;
-if (!SESSION_SECRET) {
-  if (process.env.NODE_ENV === 'production') {
-    console.error('❌ FATAL: SESSION_SECRET environment variable is required in production!');
-    process.exit(1);
-  } else {
-    console.warn('⚠️ WARNING: SESSION_SECRET not set. Using default for development only.');
-  }
-}
-
-// ✅ Session config (đã fix sameSite/secure)
-app.use(session({
-  secret: SESSION_SECRET || 'dev_secret_change_in_production',
-  resave: false,
-  saveUninitialized: false,
-  store: MongoStore.create({
-    mongoUrl: process.env.MONGO_URI || 'mongodb://localhost:27017/health_app'
-  }),
-  cookie: {
-    secure: process.env.NODE_ENV === 'production', // HTTPS prod
-    httpOnly: true,
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-    maxAge: 24 * 60 * 60 * 1000
-  }
-}));
-
-// ========== Mongoose schemas ==========
+// ========== Mongoose schemas DISABLED ==========
+// All database models removed - AI inference only mode
+/*
 const User = mongoose.model('User', new mongoose.Schema({
   username: { type: String, unique: true },
   password: String,
@@ -151,7 +125,67 @@ const Prediction = mongoose.model('Prediction', new mongoose.Schema({
   
   // Consultation
   consultationRequested: { type: Boolean, default: false },
-  urgency: { type: String, enum: ['low', 'medium', 'high'] }
+  urgency: { type: String, enum: ['low', 'medium', 'high'] },
+  
+  // ========== QA & Monitoring Fields (Task 11.1) ==========
+  // Model versioning for tracking which models made predictions
+  modelVersions: {
+    lungModel: String,
+    cardiacModel: String,
+    fusionModel: String,
+    otherModels: mongoose.Schema.Types.Mixed
+  },
+  
+  // Confidence intervals for predictions
+  confidenceIntervals: mongoose.Schema.Types.Mixed, // { disease: [lower, upper], ... }
+  
+  // Explainability data
+  explainability: {
+    gradCamHeatmaps: mongoose.Schema.Types.Mixed, // { disease: heatmapUrl, ... }
+    shapValues: mongoose.Schema.Types.Mixed, // { feature: importance, ... }
+    pathophysiologyExplanation: String,
+    differentialDiagnosis: [mongoose.Schema.Types.Mixed],
+    // Doctor review of explainability (Task 12.3)
+    doctorReview: {
+      gradCamAccurate: Boolean,
+      shapValuesReasonable: Boolean,
+      pathophysiologyCorrect: Boolean,
+      comments: String,
+      reviewedAt: Date
+    }
+  },
+  
+  // Performance tracking
+  processingTime: Number, // milliseconds
+  confidenceScores: mongoose.Schema.Types.Mixed, // { disease: confidence, ... }
+  
+  // Quality metrics (populated after clinician review)
+  qualityMetrics: {
+    aiCorrect: Boolean, // Did AI prediction match final diagnosis?
+    falsePositive: Boolean,
+    falseNegative: Boolean,
+    disagreementReason: String
+  },
+  
+  // ========== Advanced Review Fields (Task 12.3) ==========
+  // Comorbidities review
+  comorbiditiesReview: {
+    agreedComorbidities: [String],
+    rejectedComorbidities: [String],
+    additionalComorbidities: [String],
+    comments: String,
+    reviewedAt: Date
+  },
+  
+  // Treatment recommendations review
+  treatmentReview: {
+    agreedRecommendations: [String],
+    modifiedRecommendations: [mongoose.Schema.Types.Mixed],
+    rejectedRecommendations: [String],
+    alternativeTreatments: [String],
+    comments: String,
+    reviewedAt: Date
+  }
 }));
 
 const DoctorNote = mongoose.model('DoctorNote', new mongoose.Schema({
@@ -212,362 +246,26 @@ const Notification = mongoose.model('Notification', new mongoose.Schema({
   isRead: { type: Boolean, default: false },
   readAt: Date
 }, { timestamps: true }));
-
-// ========== Socket.io Connection Management ==========
-const userSockets = new Map(); // userId -> socketId mapping
-
-io.on('connection', (socket) => {
-  console.log('🔌 Socket connected:', socket.id);
-  
-  // User authentication via socket
-  socket.on('authenticate', (userId) => {
-    if (userId) {
-      userSockets.set(userId.toString(), socket.id);
-      socket.userId = userId.toString();
-      console.log(`✅ User ${userId} authenticated on socket ${socket.id}`);
-    }
-  });
-  
-  socket.on('disconnect', () => {
-    if (socket.userId) {
-      userSockets.delete(socket.userId);
-      console.log(`❌ User ${socket.userId} disconnected`);
-    }
-  });
-});
-
-// Helper function to emit notification to specific user
-function emitNotificationToUser(userId, notification) {
-  const socketId = userSockets.get(userId.toString());
-  if (socketId) {
-    io.to(socketId).emit('notification', notification);
-    console.log(`📨 Notification sent to user ${userId}`);
-  }
-}
-
-// Helper function to create and emit notification
-async function createAndEmitNotification(recipientId, type, title, message, link, relatedData = {}) {
-  try {
-    const notification = await Notification.create({
-      recipient: recipientId,
-      type,
-      title,
-      message,
-      link,
-      ...relatedData
-    });
-    
-    // Emit to user if online
-    emitNotificationToUser(recipientId, {
-      id: notification._id.toString(),
-      type: notification.type,
-      title: notification.title,
-      message: notification.message,
-      link: notification.link,
-      createdAt: notification.createdAt,
-      isRead: false
-    });
-    
-    return notification;
-  } catch (err) {
-    console.error('❌ Error creating notification:', err);
-  }
-}
-
-// ========== Auth middleware ==========
-function isAuth(req, res, next) {
-  if (req.session.userId) return next();
-  return res.status(401).json({ error: 'Not authenticated' });
-}
-
-// ========== Role-based Authorization Middleware ==========
-async function attachUser(req, res, next) {
-  if (req.session.userId) {
-    try {
-      const user = await User.findById(req.session.userId).select('-password');
-      if (user) {
-        req.user = user;
-      }
-    } catch (err) {
-      console.error('Error attaching user:', err);
-    }
-  }
-  next();
-}
-
-function requireRole(...allowedRoles) {
-  return (req, res, next) => {
-    if (!req.user) {
-      return res.status(401).json({ error: 'Not authenticated' });
-    }
-    if (!allowedRoles.includes(req.user.role)) {
-      return res.status(403).json({ 
-        error: 'Forbidden', 
-        message: `This action requires one of these roles: ${allowedRoles.join(', ')}` 
-      });
-    }
-    next();
-  };
-}
+*/
+// End of disabled Mongoose schemas
 
 // ========== File upload middleware ==========
-const upload = multer(); // cho /diagnose (đơn file xray_image)
-const uploadRecords = multer({ storage: multer.memoryStorage() });
+const upload = multer({ storage: multer.memoryStorage() });
 
-// ========== Auth routes ==========
-app.post('/register', async (req, res) => {
-  const { username, password, name, email, role } = req.body;
-  if (!username || !password || !name) {
-    return res.status(400).json({ error: 'Thiếu thông tin bắt buộc' });
-  }
-  
-  // ✅ Validate password strength
-  if (password.length < 8) {
-    return res.status(400).json({ error: 'Mật khẩu phải có ít nhất 8 ký tự' });
-  }
-  
-  const hasUpperCase = /[A-Z]/.test(password);
-  const hasLowerCase = /[a-z]/.test(password);
-  const hasNumber = /[0-9]/.test(password);
-  const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password);
-  
-  if (!hasUpperCase || !hasLowerCase || !hasNumber || !hasSpecialChar) {
-    return res.status(400).json({ 
-      error: 'Mật khẩu phải chứa chữ hoa, chữ thường, số và ký tự đặc biệt' 
-    });
-  }
-  
-  // ✅ Validate email format if provided
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return res.status(400).json({ error: 'Email không hợp lệ' });
-  }
-  
-  try {
-    const hash = await bcrypt.hash(password, 10);
-    const newUser = await User.create({ 
-      username, 
-      password: hash, 
-      name,
-      email,
-      role: role || 'patient', // default patient
-      isVerified: (role === 'patient') // patient auto-verified, doctor needs approval
-    });
-    res.json({ 
-      message: 'Đăng ký thành công',
-      role: newUser.role,
-      needsVerification: !newUser.isVerified
-    });
-  } catch (err) {
-    console.error(err);
-    if (err.code === 11000) {
-      res.status(400).json({ error: 'Tên đăng nhập đã tồn tại' });
-    } else {
-      res.status(400).json({ error: 'Lỗi đăng ký tài khoản' });
-    }
-  }
-});
-
-app.post('/login', async (req, res) => {
-  const { username, password } = req.body;
-  const user = await User.findOne({ username });
-  if (!user) return res.status(400).json({ error: 'Invalid credentials' });
-  
-  // Check if account is active
-  if (!user.isActive) {
-    return res.status(403).json({ error: 'Account is deactivated' });
-  }
-  
-  // Check if doctor is verified
-  if (user.role === 'doctor' && !user.isVerified) {
-    return res.status(403).json({ error: 'Doctor account pending verification' });
-  }
-  
-  const match = await bcrypt.compare(password, user.password);
-  if (!match) return res.status(400).json({ error: 'Invalid credentials' });
-  
-  // Update last login
-  user.lastLogin = new Date();
-  await user.save();
-  
-  req.session.userId   = user._id;
-  req.session.userName = user.name;
-  req.session.userRole = user.role;
-  
+// ========== Health Check ==========
+app.get('/health', (req, res) => {
   res.json({ 
-    message: 'Login successful', 
-    name: user.name,
-    role: user.role,
-    userId: user._id
+    status: 'ok', 
+    message: 'AI Inference Server Running',
+    timestamp: new Date().toISOString()
   });
 });
 
-app.post('/logout', (req, res) => {
-  req.session.destroy(err => {
-    if (err) return res.status(500).json({ error: 'Logout failed' });
-    res.clearCookie('connect.sid');
-    res.json({ message: 'Logout successful' });
-  });
-});
-
-app.get('/api/check-session', (req, res) => {
-  return req.session.userId ? res.sendStatus(200) : res.sendStatus(401);
-});
-
-app.get('/api/me', isAuth, async (req, res) => {
-  try {
-    const user = await User.findById(req.session.userId).select('-password');
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-    res.json({ 
-      id: user._id,
-      name: user.name,
-      username: user.username,
-      email: user.email,
-      role: user.role,
-      phone: user.phone,
-      dateOfBirth: user.dateOfBirth,
-      gender: user.gender,
-      address: user.address,
-      specialization: user.specialization,
-      licenseNumber: user.licenseNumber,
-      isVerified: user.isVerified
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Update profile endpoint
-app.put('/api/profile/update', isAuth, async (req, res) => {
-  try {
-    const { name, email, phone, dateOfBirth, gender, address, specialization, licenseNumber } = req.body;
-    
-    // Validation
-    if (!name || name.trim() === '') {
-      return res.status(400).json({ error: 'Tên không được để trống' });
-    }
-
-    // Email validation if provided
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({ error: 'Email không hợp lệ' });
-    }
-
-    // Phone validation if provided
-    if (phone && !/^[0-9]{10,11}$/.test(phone)) {
-      return res.status(400).json({ error: 'Số điện thoại không hợp lệ (10-11 chữ số)' });
-    }
-
-    const user = await User.findById(req.session.userId);
-    if (!user) {
-      return res.status(404).json({ error: 'Không tìm thấy người dùng' });
-    }
-
-    // Update fields
-    user.name = name.trim();
-    if (email) user.email = email.trim().toLowerCase();
-    if (phone) user.phone = phone.trim();
-    if (dateOfBirth) user.dateOfBirth = new Date(dateOfBirth);
-    if (gender) user.gender = gender;
-    if (address) user.address = address.trim();
-    
-    // Doctor-specific fields
-    if (user.role === 'doctor') {
-      if (specialization) user.specialization = specialization.trim();
-      if (licenseNumber) user.licenseNumber = licenseNumber.trim();
-    }
-
-    await user.save();
-
-    res.json({
-      success: true,
-      message: 'Cập nhật thông tin thành công',
-      name: user.name,
-      email: user.email
-    });
-  } catch (err) {
-    console.error('Update profile error:', err);
-    res.status(500).json({ error: 'Có lỗi xảy ra khi cập nhật thông tin' });
-  }
-});
-
-// Change password endpoint
-app.post('/api/profile/change-password', isAuth, async (req, res) => {
-  try {
-    const { currentPassword, newPassword } = req.body;
-    
-    // Validation
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({ error: 'Vui lòng điền đầy đủ thông tin' });
-    }
-
-    if (newPassword.length < 8) {
-      return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 8 ký tự' });
-    }
-
-    // Password strength validation
-    const hasUpperCase = /[A-Z]/.test(newPassword);
-    const hasLowerCase = /[a-z]/.test(newPassword);
-    const hasNumber = /[0-9]/.test(newPassword);
-    const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(newPassword);
-
-    if (!hasUpperCase || !hasLowerCase || !hasNumber || !hasSpecialChar) {
-      return res.status(400).json({ 
-        error: 'Mật khẩu mới phải có chữ hoa, chữ thường, số và ký tự đặc biệt' 
-      });
-    }
-
-    if (currentPassword === newPassword) {
-      return res.status(400).json({ error: 'Mật khẩu mới không được trùng với mật khẩu hiện tại' });
-    }
-
-    const user = await User.findById(req.session.userId);
-    if (!user) {
-      return res.status(404).json({ error: 'Không tìm thấy người dùng' });
-    }
-
-    // Verify current password
-    const isPasswordValid = await bcrypt.compare(currentPassword, user.password);
-    if (!isPasswordValid) {
-      return res.status(401).json({ error: 'Mật khẩu hiện tại không đúng' });
-    }
-
-    // Hash and save new password
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    user.password = hashedPassword;
-    await user.save();
-
-    // Destroy session to force re-login
-    req.session.destroy((err) => {
-      if (err) {
-        console.error('Session destroy error:', err);
-      }
-    });
-
-    res.json({
-      success: true,
-      message: 'Đổi mật khẩu thành công. Vui lòng đăng nhập lại.'
-    });
-  } catch (err) {
-    console.error('Change password error:', err);
-    res.status(500).json({ error: 'Có lỗi xảy ra khi đổi mật khẩu' });
-  }
-});
-
+// ========== ALL OTHER ROUTES DISABLED ==========
+// Only X-ray detection endpoint is active
+// All database-dependent routes are commented out
+/*
 // ========== Data Normalization Helper ==========
-/**
- * Normalize payload for ML service
- * - Convert string numbers to actual numbers
- * - Derive Age from patient DOB if not provided
- * - Map Gender from patient sex if not provided
- * - Validate required fields
- * 
- * @param {Object} rawPayload - Raw payload from request
- * @param {Object} patient - Patient object (optional, for deriving Age/Gender)
- * @returns {Object} Normalized payload
- * @throws {Error} If required fields are missing or invalid
- */
 function normalizePayloadForML(rawPayload, patient = null) {
   const payload = {};
   
@@ -808,8 +506,8 @@ async function runPredict(payload) {
   return runPredictLocal(payload);
 }
 
-// ========== Diagnose endpoint ==========
-app.post('/diagnose', isAuth, upload.single('xray_image'), async (req, res) => {
+// ========== Diagnose endpoint (no auth required) ==========
+app.post('/diagnose', upload.single('xray_image'), async (req, res) => {
   try {
     let payload;
     let savedXrayPath = null;
@@ -865,10 +563,10 @@ app.post('/diagnose', isAuth, upload.single('xray_image'), async (req, res) => {
       });
     }
     
-    // Save prediction to database
+    // Save prediction to database (no user association)
     try {
       const prediction = await Prediction.create({
-        user: req.session.userId,
+        user: null, // No user authentication
         inputData: { ...payload, xray_path: savedXrayPath },
         results: result,
         status: 'pending_review',
@@ -877,18 +575,7 @@ app.post('/diagnose', isAuth, upload.single('xray_image'), async (req, res) => {
       
       console.log('✓ Prediction saved with ID:', prediction._id);
       
-      // 🔔 Notify all doctors about new prediction
-      const doctors = await User.find({ role: 'doctor', isActive: true, isVerified: true });
-      for (const doctor of doctors) {
-        await createAndEmitNotification(
-          doctor._id,
-          'prediction_created',
-          'Chẩn đoán mới cần xem xét',
-          `Có một chẩn đoán mới từ bệnh nhân cần được xem xét`,
-          `/doctor/review/${prediction._id}`,
-          { relatedPrediction: prediction._id }
-        );
-      }
+      // Notifications removed - no user system
       
       // Return normalized response
       res.json({
@@ -948,11 +635,436 @@ function generateAISuggestion(result) {
   
   return '✅ Low risk detected. Continue routine health monitoring.';
 }
+// End of disabled routes and helpers
 
-// ========== History endpoint (có patientId) ==========
-app.get('/history', isAuth, async (req, res) => {
+// ========== X-ray Detection Endpoint (ACTIVE) ==========
+/**
+ * Advanced X-ray lung detection endpoint with full features
+ * - Multi-disease detection with bounding boxes
+ * - Grad-CAM heatmaps for explainability
+ * - Triage classification (Critical/Urgent/Routine/Normal)
+ * - Performance metrics
+ */
+app.post('/api/xray/detect', upload.single('image'), async (req, res) => {
+  const startTime = Date.now();
+  
+  try {
+    console.log('→ Advanced X-ray detection request received');
+    
+    // Validate image file
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'MISSING_PARAMETER',
+          message: 'Missing required parameter: image',
+          details: 'Please upload an X-ray image file (DICOM, PNG, or JPG)',
+          timestamp: new Date().toISOString()
+        }
+      });
+    }
+    
+    // Save uploaded image
+    const uploadsDir = path.join(__dirname, 'uploads', 'xrays');
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+    
+    const timestamp = Date.now();
+    const imagePath = path.join(uploadsDir, `${timestamp}_${req.file.originalname}`);
+    fs.writeFileSync(imagePath, req.file.buffer);
+    console.log('✓ X-ray image saved:', imagePath);
+    
+    // Parse request parameters
+    const patientId = req.body.patient_id || null;
+    const patientAge = req.body.patient_age ? parseInt(req.body.patient_age) : null;
+    const patientGender = req.body.patient_gender || null;
+    const viewPosition = req.body.view_position || null;
+    const confidenceThreshold = req.body.confidence_threshold ? parseFloat(req.body.confidence_threshold) : 0.3;
+    const enableHeatmaps = req.body.enable_heatmaps !== 'false'; // Default true
+    const enableTriage = req.body.enable_triage !== 'false'; // Default true
+    
+    // Build payload for Python ML service
+    const payload = {
+      mode: 'xray_detection',
+      image_path: imagePath,
+      patient_metadata: {
+        patient_id: patientId,
+        patient_age: patientAge,
+        patient_gender: patientGender,
+        view_position: viewPosition
+      },
+      config: {
+        confidence_threshold: confidenceThreshold,
+        enable_gradcam: enableHeatmaps,
+        enable_triage: enableTriage
+      }
+    };
+    
+    console.log('→ Calling Python ML service for X-ray detection...');
+    
+    // Call Python ML service via CLI wrapper
+    let result;
+    try {
+      // Use spawn to call Python CLI script
+      result = await new Promise((resolve, reject) => {
+        const script = path.join(__dirname, '../ml_service/xray_detect_cli.py');
+        const python = process.env.PYTHON_PATH || 'python';
+        const proc = spawn(python, [script], {
+          cwd: path.join(__dirname, '..') // Set working directory to project root
+        });
+        
+        let stdout = '';
+        let stderr = '';
+        
+        proc.stdin.write(JSON.stringify(payload));
+        proc.stdin.end();
+        
+        proc.stdout.on('data', chunk => stdout += chunk.toString());
+        proc.stderr.on('data', chunk => stderr += chunk.toString());
+        
+        proc.on('close', code => {
+          if (code !== 0) {
+            console.error('Python stderr:', stderr);
+            reject(new Error(`Python process exited with code ${code}`));
+          } else {
+            try {
+              const parsed = JSON.parse(stdout.trim());
+              resolve(parsed);
+            } catch (e) {
+              console.error('JSON parse error:', e);
+              console.error('Python stdout:', stdout);
+              reject(new Error('Invalid JSON from Python service'));
+            }
+          }
+        });
+        
+        proc.on('error', err => {
+          console.error('Python spawn error:', err);
+          reject(err);
+        });
+      });
+      
+      console.log('✓ Python ML service returned results');
+    } catch (mlError) {
+      console.error('❌ ML Service error:', mlError);
+      return res.status(500).json({
+        success: false,
+        error: {
+          code: 'INFERENCE_FAILED',
+          message: 'X-ray detection inference failed',
+          details: mlError.message,
+          timestamp: new Date().toISOString()
+        }
+      });
+    }
+    
+    // Handle ML service errors
+    if (result.error) {
+      console.error('❌ ML service returned error:', result.error);
+      return res.status(500).json({
+        success: false,
+        error: {
+          code: result.error_code || 'INFERENCE_FAILED',
+          message: result.error,
+          details: result.details || '',
+          timestamp: new Date().toISOString()
+        }
+      });
+    }
+    
+    // Extract results
+    const imageId = result.image_id || `img_${timestamp}`;
+    const detections = result.detections || [];
+    const triageLevel = result.triage_level || 'normal';
+    const triagePriorityScore = result.triage_priority_score || 0;
+    const heatmaps = result.heatmaps || {};
+    const annotatedImagePath = result.annotated_image_path || null;
+    const findingsSummary = result.findings_summary || {};
+    const performance = {
+      inference_time_ms: result.inference_time_ms || 0,
+      preprocessing_time_ms: result.preprocessing_time_ms || 0,
+      postprocessing_time_ms: result.postprocessing_time_ms || 0,
+      total_time_ms: result.total_time_ms || (Date.now() - startTime)
+    };
+    
+    console.log(`✓ Detection complete: ${detections.length} findings, triage: ${triageLevel}`);
+    
+    // Return successful response (no database save)
+    res.json({
+      success: true,
+      image_id: imageId,
+      patient_id: patientId,
+      timestamp: new Date().toISOString(),
+      triage_level: triageLevel,
+      triage_priority_score: triagePriorityScore,
+      detections: detections,
+      findings_summary: findingsSummary,
+      heatmaps: heatmaps,
+      annotated_image_path: annotatedImagePath,
+      performance: performance
+    });
+    
+  } catch (err) {
+    console.error('❌ Error /api/xray/detect:', err);
+    res.status(500).json({
+      success: false,
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Internal server error during X-ray detection',
+        details: err.message,
+        timestamp: new Date().toISOString()
+      }
+    });
+  }
+});
+
+// ========== ALL OTHER ENDPOINTS DISABLED ==========
+/*
+// Helper: Generate AI suggestion for X-ray detection results
+function generateXrayAISuggestion(detections, triageLevel) {
+  if (detections.length === 0) {
+    return '✅ No significant findings detected. Continue routine monitoring.';
+  }
+  
+  const criticalDiseases = detections
+    .filter(d => d.confidence > 0.7 && ['Pneumothorax', 'Pleural Effusion'].includes(d.disease_name))
+    .map(d => `${d.disease_name} (${(d.confidence * 100).toFixed(1)}%)`);
+  
+  if (criticalDiseases.length > 0) {
+    return `🔴 CRITICAL: ${criticalDiseases.join(', ')} detected. Immediate medical attention required.`;
+  }
+  
+  const urgentDiseases = detections
+    .filter(d => d.confidence > 0.6 && ['Tuberculosis', 'Mass', 'Pneumonia'].includes(d.disease_name))
+    .map(d => `${d.disease_name} (${(d.confidence * 100).toFixed(1)}%)`);
+  
+  if (urgentDiseases.length > 0) {
+    return `🟡 URGENT: ${urgentDiseases.join(', ')} detected. Prompt medical consultation recommended.`;
+  }
+  
+  const routineFindings = detections
+    .filter(d => d.confidence > 0.3)
+    .map(d => `${d.disease_name} (${(d.confidence * 100).toFixed(1)}%)`);
+  
+  if (routineFindings.length > 0) {
+    return `🟢 ROUTINE: ${routineFindings.join(', ')} detected. Schedule follow-up examination.`;
+  }
+  
+  return '✅ Low-confidence findings. Continue routine monitoring.';
+}
+
+// ========== ADVANCED PREDICTION ENDPOINT (Task 12.1) - No auth ==========
+/**
+ * Advanced multi-modal prediction endpoint
+ * Accepts: CXR image, ECG signal, clinical data, lab results
+ * Returns: Comprehensive prediction with explainability, comorbidities, urgency
+ */
+app.post('/api/diagnose/advanced', upload.fields([
+  { name: 'xray_image', maxCount: 1 },
+  { name: 'ecg_signal', maxCount: 1 }
+]), async (req, res) => {
+  const startTime = Date.now();
+  
+  try {
+    console.log('→ Advanced diagnosis request received');
+    
+    // Parse input data
+    const clinicalData = req.body.clinical_data ? JSON.parse(req.body.clinical_data) : {};
+    const labResults = req.body.lab_results ? JSON.parse(req.body.lab_results) : {};
+    const symptoms = req.body.symptoms ? JSON.parse(req.body.symptoms) : [];
+    const patientId = req.body.patient_id;
+    
+    // Handle file uploads
+    let savedXrayPath = null;
+    let savedEcgPath = null;
+    
+    if (req.files?.xray_image) {
+      const uploadsDir = path.join(__dirname, 'uploads', 'xrays');
+      if (!fs.existsSync(uploadsDir)) {
+        fs.mkdirSync(uploadsDir, { recursive: true });
+      }
+      const xrayFile = req.files.xray_image[0];
+      savedXrayPath = path.join(uploadsDir, `${Date.now()}_${xrayFile.originalname}`);
+      fs.writeFileSync(savedXrayPath, xrayFile.buffer);
+      console.log('✓ X-ray image saved:', savedXrayPath);
+    }
+    
+    if (req.files?.ecg_signal) {
+      const uploadsDir = path.join(__dirname, 'uploads', 'ecg');
+      if (!fs.existsSync(uploadsDir)) {
+        fs.mkdirSync(uploadsDir, { recursive: true });
+      }
+      const ecgFile = req.files.ecg_signal[0];
+      savedEcgPath = path.join(uploadsDir, `${Date.now()}_${ecgFile.originalname}`);
+      fs.writeFileSync(savedEcgPath, ecgFile.buffer);
+      console.log('✓ ECG signal saved:', savedEcgPath);
+    }
+    
+    // Build comprehensive payload for ML service
+    const payload = {
+      mode: 'advanced',
+      xray_path: savedXrayPath,
+      ecg_path: savedEcgPath,
+      clinical_data: clinicalData,
+      lab_results: labResults,
+      symptoms: symptoms,
+      patient_id: patientId
+    };
+    
+    // Normalize clinical data
+    try {
+      if (Object.keys(clinicalData).length > 0) {
+        const patient = patientId ? await Patient.findById(patientId) : null;
+        const normalizedClinical = normalizePayloadForML(clinicalData, patient);
+        payload.clinical_data = normalizedClinical;
+      }
+    } catch (normError) {
+      console.error('❌ Normalization error:', normError.message);
+      return res.status(400).json({
+        error: 'Dữ liệu lâm sàng không hợp lệ',
+        details: normError.message
+      });
+    }
+    
+    console.log('→ Calling ML service with advanced payload...');
+    
+    // Call ML service
+    let result;
+    try {
+      result = await runPredict(payload);
+      console.log('✓ ML service returned advanced results');
+    } catch (mlError) {
+      console.error('❌ ML Service error:', mlError);
+      return res.status(500).json({
+        error: 'Lỗi dịch vụ dự đoán nâng cao',
+        details: mlError.message
+      });
+    }
+    
+    // Handle ML service errors
+    if (result.error) {
+      console.error('❌ ML service returned error:', result.error);
+      return res.status(500).json({
+        error: 'Dự đoán nâng cao thất bại',
+        details: result.error
+      });
+    }
+    
+    // Calculate processing time
+    const processingTime = Date.now() - startTime;
+    
+    // Extract components from result
+    const lungPrediction = result.lung_prediction || {};
+    const cardiacPrediction = result.cardiac_prediction || {};
+    const fusedPrediction = result.fused_prediction || {};
+    const treatmentRecommendations = result.treatment_recommendations || {};
+    const explainability = result.explainability || {};
+    const modelVersions = result.model_versions || {};
+    
+    // Save comprehensive prediction to database (no user)
+    try {
+      const prediction = await Prediction.create({
+        user: null, // No user authentication
+        patient: patientId || null,
+        timestamp: new Date(),
+        inputData: {
+          xray_path: savedXrayPath,
+          ecg_path: savedEcgPath,
+          clinical_data: clinicalData,
+          lab_results: labResults,
+          symptoms: symptoms
+        },
+        results: {
+          lung_prediction: lungPrediction,
+          cardiac_prediction: cardiacPrediction,
+          fused_prediction: fusedPrediction,
+          treatment_recommendations: treatmentRecommendations
+        },
+        status: 'pending_review',
+        aiSuggestion: generateAISuggestion(fusedPrediction),
+        
+        // QA & Monitoring fields (Task 11.1)
+        modelVersions: modelVersions,
+        confidenceIntervals: result.confidence_intervals || {},
+        explainability: {
+          gradCamHeatmaps: explainability.grad_cam_heatmaps || {},
+          shapValues: explainability.shap_values || {},
+          pathophysiologyExplanation: explainability.pathophysiology_explanation || '',
+          differentialDiagnosis: explainability.differential_diagnosis || []
+        },
+        processingTime: processingTime,
+        confidenceScores: result.confidence_scores || {}
+      });
+      
+      console.log('✓ Advanced prediction saved with ID:', prediction._id);
+      
+      // Notifications removed - no user system
+      
+      // Return comprehensive response
+      res.json({
+        predictionId: prediction._id,
+        lungPrediction: {
+          diseases: lungPrediction.diseases || {},
+          heatmaps: lungPrediction.heatmaps || {},
+          measurements: lungPrediction.measurements || {}
+        },
+        cardiacPrediction: {
+          ecgDiagnosis: cardiacPrediction.ecg_diagnosis || {},
+          riskScores: cardiacPrediction.risk_scores || {},
+          shapValues: cardiacPrediction.shap_values || {}
+        },
+        fusedPrediction: {
+          primaryDiagnosis: fusedPrediction.primary_diagnosis || '',
+          comorbidities: fusedPrediction.comorbidities || [],
+          urgency: fusedPrediction.urgency || 'routine',
+          integratedFindings: fusedPrediction.integrated_findings || []
+        },
+        treatmentRecommendations: {
+          medications: treatmentRecommendations.medications || [],
+          procedures: treatmentRecommendations.procedures || [],
+          followUp: treatmentRecommendations.follow_up || {},
+          contraindications: treatmentRecommendations.contraindications || []
+        },
+        explainability: {
+          gradCam: explainability.grad_cam_heatmaps || {},
+          shap: explainability.shap_values || {},
+          pathophysiology: explainability.pathophysiology_explanation || '',
+          differentialDiagnosis: explainability.differential_diagnosis || []
+        },
+        modelVersions: modelVersions,
+        processingTime: processingTime,
+        timestamp: prediction.timestamp
+      });
+      
+    } catch (dbErr) {
+      console.error('⚠️ Failed to save advanced prediction:', dbErr);
+      // Still return results even if DB save fails
+      res.json({
+        lungPrediction: lungPrediction,
+        cardiacPrediction: cardiacPrediction,
+        fusedPrediction: fusedPrediction,
+        treatmentRecommendations: treatmentRecommendations,
+        explainability: explainability,
+        modelVersions: modelVersions,
+        processingTime: processingTime,
+        warning: 'Kết quả đã được tạo nhưng không lưu vào database'
+      });
+    }
+    
+  } catch (err) {
+    console.error('❌ Error /api/diagnose/advanced:', err);
+    res.status(500).json({
+      error: 'Lỗi server khi xử lý chẩn đoán nâng cao',
+      details: err.message
+    });
+  }
+});
+
+// ========== History endpoint (no auth, optional filtering) ==========
+app.get('/history', async (req, res) => {
   const { disease, start_date, end_date, patientId } = req.query;
-  let query = { user: req.session.userId };
+  let query = {}; // No user filter
   if (patientId) query.patient = patientId;
 
   if (start_date || end_date) {
@@ -987,10 +1099,254 @@ app.get('/history', isAuth, async (req, res) => {
   res.json(rows);
 });
 
-// ========== Patients API ==========
-app.get('/patients', isAuth, async (req, res) => {
+// ========== Temporal Analysis API (no auth) ==========
+app.get('/api/temporal/compare/:patientId', async (req, res) => {
   try {
-    const patients = await Patient.find({ createdBy: req.session.userId })
+    const { patientId } = req.params;
+    
+    // Get all predictions for this patient (no user filter)
+    const predictions = await Prediction.find({ 
+      patient: patientId
+    })
+      .sort({ timestamp: 1 })
+      .populate('patient', 'name mrn');
+    
+    if (predictions.length < 2) {
+      return res.status(400).json({ 
+        error: 'Need at least 2 studies for temporal comparison',
+        count: predictions.length
+      });
+    }
+    
+    // Prepare studies for temporal analysis
+    const studies = predictions.map(pred => ({
+      date: pred.timestamp,
+      predictions: pred.results.probabilities || pred.results,
+      measurements: pred.results.measurements || {},
+      image_path: pred.xrayPath || null
+    }));
+    
+    // Call Python ML service for temporal analysis
+    const axios = require('axios');
+    const ML_SERVICE_URL = process.env.ML_SERVICE_URL || 'http://localhost:5001';
+    
+    try {
+      const response = await axios.post(`${ML_SERVICE_URL}/temporal/analyze`, {
+        patient_id: patientId,
+        studies: studies
+      }, {
+        timeout: 30000 // 30 second timeout
+      });
+      
+      res.json({
+        patient: predictions[0].patient,
+        analysis: response.data
+      });
+    } catch (mlError) {
+      console.error('ML service error:', mlError.message);
+      res.status(500).json({ 
+        error: 'Temporal analysis service unavailable',
+        details: mlError.message
+      });
+    }
+    
+  } catch (err) {
+    console.error('Temporal analysis error:', err);
+    res.status(500).json({ error: 'Cannot perform temporal analysis' });
+  }
+});
+
+// Get progression trends for a specific disease (no auth)
+app.get('/api/temporal/trends/:patientId', async (req, res) => {
+  try {
+    const { patientId } = req.params;
+    const { disease } = req.query;
+    
+    if (!disease) {
+      return res.status(400).json({ 
+        error: 'Missing disease parameter',
+        details: 'Please specify disease name (e.g., ?disease=cardiomegaly)'
+      });
+    }
+    
+    // Get all predictions for this patient (no user filter)
+    const predictions = await Prediction.find({ 
+      patient: patientId
+    })
+      .sort({ timestamp: 1 })
+      .populate('patient', 'name mrn');
+    
+    if (predictions.length < 2) {
+      return res.status(400).json({ 
+        error: 'Need at least 2 studies for trend analysis',
+        count: predictions.length
+      });
+    }
+    
+    // Extract disease-specific data over time
+    const trendData = predictions.map(pred => {
+      const probs = pred.results.probabilities || pred.results || {};
+      const measurements = pred.results.measurements || {};
+      
+      return {
+        date: pred.timestamp,
+        probability: probs[disease] || 0,
+        measurements: measurements[disease] || {},
+        confidence: pred.confidenceScores?.[disease] || null
+      };
+    });
+    
+    // Calculate progression rate
+    const firstProb = trendData[0].probability;
+    const lastProb = trendData[trendData.length - 1].probability;
+    const timeDiff = (new Date(trendData[trendData.length - 1].date) - new Date(trendData[0].date)) / (1000 * 60 * 60 * 24); // days
+    const progressionRate = timeDiff > 0 ? (lastProb - firstProb) / timeDiff : 0;
+    
+    // Determine trend direction
+    let trendDirection = 'stable';
+    if (progressionRate > 0.5) trendDirection = 'worsening';
+    else if (progressionRate < -0.5) trendDirection = 'improving';
+    
+    res.json({
+      patient: predictions[0].patient,
+      disease: disease,
+      trendData: trendData,
+      analysis: {
+        firstProbability: firstProb,
+        lastProbability: lastProb,
+        progressionRate: progressionRate,
+        trendDirection: trendDirection,
+        totalStudies: predictions.length,
+        timeSpan: timeDiff
+      }
+    });
+    
+  } catch (err) {
+    console.error('Trend analysis error:', err);
+    res.status(500).json({ error: 'Cannot perform trend analysis' });
+  }
+});
+
+// Get comprehensive longitudinal report (no auth)
+app.get('/api/temporal/report/:patientId', async (req, res) => {
+  try {
+    const { patientId } = req.params;
+    
+    // Get all predictions for this patient (no user filter)
+    const predictions = await Prediction.find({ 
+      patient: patientId
+    })
+      .sort({ timestamp: 1 })
+      .populate('patient', 'name mrn dob sex')
+      .populate('reviewedBy', 'name specialization');
+    
+    if (predictions.length === 0) {
+      return res.status(404).json({ 
+        error: 'No predictions found for this patient'
+      });
+    }
+    
+    const patient = predictions[0].patient;
+    
+    // Aggregate all diseases across all studies
+    const diseaseHistory = {};
+    const measurements = {};
+    
+    predictions.forEach(pred => {
+      const probs = pred.results.probabilities || pred.results || {};
+      const meas = pred.results.measurements || {};
+      
+      Object.entries(probs).forEach(([disease, prob]) => {
+        if (!diseaseHistory[disease]) {
+          diseaseHistory[disease] = [];
+        }
+        diseaseHistory[disease].push({
+          date: pred.timestamp,
+          probability: prob,
+          status: pred.status,
+          reviewedBy: pred.reviewedBy?.name || null
+        });
+      });
+      
+      Object.entries(meas).forEach(([metric, value]) => {
+        if (!measurements[metric]) {
+          measurements[metric] = [];
+        }
+        measurements[metric].push({
+          date: pred.timestamp,
+          value: value
+        });
+      });
+    });
+    
+    // Identify new findings (diseases that appeared in recent studies)
+    const recentStudies = predictions.slice(-3); // Last 3 studies
+    const olderStudies = predictions.slice(0, -3);
+    
+    const newFindings = [];
+    if (olderStudies.length > 0) {
+      const olderDiseases = new Set();
+      olderStudies.forEach(pred => {
+        const probs = pred.results.probabilities || pred.results || {};
+        Object.keys(probs).forEach(disease => olderDiseases.add(disease));
+      });
+      
+      recentStudies.forEach(pred => {
+        const probs = pred.results.probabilities || pred.results || {};
+        Object.entries(probs).forEach(([disease, prob]) => {
+          if (!olderDiseases.has(disease) && prob > 30) {
+            newFindings.push({
+              disease: disease,
+              firstDetected: pred.timestamp,
+              probability: prob
+            });
+          }
+        });
+      });
+    }
+    
+    // Generate summary
+    const summary = {
+      totalStudies: predictions.length,
+      firstStudy: predictions[0].timestamp,
+      lastStudy: predictions[predictions.length - 1].timestamp,
+      timeSpan: (new Date(predictions[predictions.length - 1].timestamp) - new Date(predictions[0].timestamp)) / (1000 * 60 * 60 * 24), // days
+      diseasesTracked: Object.keys(diseaseHistory).length,
+      newFindings: newFindings.length,
+      reviewedStudies: predictions.filter(p => p.status !== 'pending_review').length
+    };
+    
+    res.json({
+      patient: {
+        id: patient._id,
+        name: patient.name,
+        mrn: patient.mrn,
+        dob: patient.dob,
+        sex: patient.sex
+      },
+      summary: summary,
+      diseaseHistory: diseaseHistory,
+      measurements: measurements,
+      newFindings: newFindings,
+      studies: predictions.map(p => ({
+        id: p._id,
+        date: p.timestamp,
+        status: p.status,
+        reviewedBy: p.reviewedBy?.name || null,
+        aiSuggestion: p.aiSuggestion
+      }))
+    });
+    
+  } catch (err) {
+    console.error('Longitudinal report error:', err);
+    res.status(500).json({ error: 'Cannot generate longitudinal report' });
+  }
+});
+
+// ========== Patients API (no auth) ==========
+app.get('/patients', async (req, res) => {
+  try {
+    const patients = await Patient.find() // All patients, no user filter
       .sort({ createdAt: -1 })
       .select('name mrn dob sex');
     res.json(patients.map(p => ({
@@ -1006,10 +1362,10 @@ app.get('/patients', isAuth, async (req, res) => {
 });
 
 
-// ========== Export Excel ==========
-app.get('/export_excel', isAuth, async (req, res) => {
+// ========== Export Excel (no auth) ==========
+app.get('/export_excel', async (req, res) => {
   const { disease, start_date, end_date } = req.query;
-  let query = { user: req.session.userId };
+  let query = {}; // No user filter
 
   if (start_date || end_date) {
     query.timestamp = {};
@@ -1068,10 +1424,10 @@ app.get('/export_excel', isAuth, async (req, res) => {
   res.end();
 });
 
-// ========== Medical Records APIs (Bước 1 giữ nguyên, thêm parse & diagnose) ==========
+// ========== Medical Records APIs (no auth) ==========
 
 // Upload hồ sơ (PDF/JPG/PNG) + OCR preview
-app.post('/records/upload', isAuth, uploadRecords.array('files', 10), async (req, res) => {
+app.post('/records/upload', upload.array('files', 10), async (req, res) => {
   try {
     const { mrn, name, sex, dob, note, patientId } = req.body;
 
@@ -1080,16 +1436,14 @@ app.post('/records/upload', isAuth, uploadRecords.array('files', 10), async (req
     if (patientId) {
       patient = await Patient.findById(patientId);
       if (!patient) return res.status(400).json({ error: 'Invalid patientId' });
-      if (!patient.createdBy || patient.createdBy.toString() !== req.session.userId.toString()) {
-        return res.status(403).json({ error: 'Access denied for this patient' });
-      }
+      // No access control check - anyone can access
     } else {
       patient = await Patient.create({
         mrn: mrn || undefined,
         name: name || 'Chưa đặt tên',
         sex: (sex === 'M' || sex === 'F') ? sex : 'O',
         dob: dob ? new Date(dob) : undefined,
-        createdBy: req.session.userId
+        createdBy: null // No user association
       });
     }
 
@@ -1137,17 +1491,15 @@ app.post('/records/upload', isAuth, uploadRecords.array('files', 10), async (req
   }
 });
 
-// NEW: Parse OCR -> normalized fields cho cả Encounter
-app.post('/records/parse', isAuth, async (req, res) => {
+// NEW: Parse OCR -> normalized fields cho cả Encounter (no auth)
+app.post('/records/parse', async (req, res) => {
   try {
     const { encounterId } = req.body;
     if (!encounterId) return res.status(400).json({ error: 'Missing encounterId' });
 
     const enc = await Encounter.findById(encounterId).populate('patient');
     if (!enc) return res.status(404).json({ error: 'Encounter not found' });
-    if (!enc.patient || enc.patient.createdBy?.toString() !== req.session.userId.toString()) {
-      return res.status(403).json({ error: 'Access denied for this encounter' });
-    }
+    // No access control check - anyone can access
 
     const docs = await Document.find({ encounter: enc._id }).sort({ createdAt: 1 });
     const joinedText = docs.map(d => d.ocrText || '').join('\n\n');
@@ -1198,8 +1550,8 @@ app.post('/records/parse', isAuth, async (req, res) => {
   }
 });
 
-// NEW: Chẩn đoán từ Encounter.parsedFields + overrides
-app.post('/records/diagnose', isAuth, async (req, res) => {
+// NEW: Chẩn đoán từ Encounter.parsedFields + overrides (no auth)
+app.post('/records/diagnose', async (req, res) => {
   try {
     const { encounterId, overrides } = req.body;
     
@@ -1223,12 +1575,7 @@ app.post('/records/diagnose', isAuth, async (req, res) => {
       });
     }
     
-    // Check access
-    if (enc.patient.createdBy?.toString() !== req.session.userId.toString()) {
-      return res.status(403).json({
-        error: 'Bạn không có quyền truy cập Encounter này'
-      });
-    }
+    // No access control check - anyone can access
     
     // Merge parsed fields with overrides
     const baseFields = enc.parsedFields || {};
@@ -1276,10 +1623,10 @@ app.post('/records/diagnose', isAuth, async (req, res) => {
     
     console.log('→ ML service result:', result);
     
-    // Save prediction
+    // Save prediction (no user association)
     try {
       const prediction = await Prediction.create({
-        user: req.session.userId,
+        user: null, // No user authentication
         patient: enc.patient._id,
         encounter: enc._id,
         inputData: payload,
@@ -1289,18 +1636,7 @@ app.post('/records/diagnose', isAuth, async (req, res) => {
       });
       console.log('✓ Prediction saved from records');
       
-      // 🔔 Notify all doctors about new prediction
-      const doctors = await User.find({ role: 'doctor', isActive: true, isVerified: true });
-      for (const doctor of doctors) {
-        await createAndEmitNotification(
-          doctor._id,
-          'prediction_created',
-          'Chẩn đoán mới từ hồ sơ bệnh án',
-          `Có chẩn đoán mới từ hồ sơ bệnh án của ${enc.patient.name}`,
-          `/doctor/review/${prediction._id}`,
-          { relatedPrediction: prediction._id }
-        );
-      }
+      // Notifications removed - no user system
     } catch (dbErr) {
       console.error('⚠️ Failed to save prediction from records:', dbErr);
     }
@@ -1322,14 +1658,12 @@ app.post('/records/diagnose', isAuth, async (req, res) => {
 });
 
 
-// Chi tiết encounter + doc preview
-app.get('/records/encounter/:id', isAuth, async (req, res) => {
+// Chi tiết encounter + doc preview (no auth)
+app.get('/records/encounter/:id', async (req, res) => {
   try {
     const enc = await Encounter.findById(req.params.id).populate('patient');
     if (!enc) return res.status(404).json({ error: 'Not found' });
-    if (!enc.patient || enc.patient.createdBy?.toString() !== req.session.userId.toString()) {
-      return res.status(403).json({ error: 'Access denied for this encounter' });
-    }
+    // No access control check - anyone can access
     const docs = await Document.find({ encounter: enc._id }).sort({ createdAt: -1 });
     res.json({
       patient: { id: enc.patient._id.toString(), name: enc.patient.name, mrn: enc.patient.mrn },
@@ -1347,420 +1681,16 @@ app.get('/records/encounter/:id', isAuth, async (req, res) => {
   }
 });
 
-// ========== DOCTOR API ENDPOINTS ==========
+// ========== ROLE-BASED ENDPOINTS REMOVED ==========
+// All doctor, patient, admin, and notification endpoints have been removed
+// since there is no authentication/authorization system anymore
 
-// Doctor Dashboard - Thống kê overview
-app.get('/api/doctor/dashboard', isAuth, attachUser, requireRole('doctor', 'admin'), async (req, res) => {
-  try {
-    const doctorId = req.user._id;
-    
-    // Tổng số bệnh nhân
-    const totalPatients = Array.isArray(req.user.assignedPatients)
-      ? req.user.assignedPatients.length
-      : 0;
-    
-    // Chẩn đoán chờ review
-    const pendingReviews = await Prediction.countDocuments({ 
-      status: 'pending_review'
-    });
-    
-    // Yêu cầu tư vấn chờ xử lý
-    const pendingConsultations = await ConsultationRequest.countDocuments({
-      assignedDoctor: doctorId,
-      status: 'pending'
-    });
-    
-    // Đã xử lý hôm nay
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const processedToday = await Prediction.countDocuments({
-      reviewedBy: doctorId,
-      reviewDate: { $gte: today }
-    });
-    
-    res.json({
-      totalPatients,
-      pendingReviews,
-      pendingConsultations,
-      processedToday
-    });
-  } catch (err) {
-    console.error('Error /api/doctor/dashboard:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
+// ========== ANALYTICS API ENDPOINTS (public access) ==========
 
-// Danh sách chẩn đoán chờ review
-app.get('/api/doctor/pending-reviews', isAuth, attachUser, requireRole('doctor', 'admin'), async (req, res) => {
-  try {
-    const predictions = await Prediction.find({ 
-      status: 'pending_review' 
-    })
-    .populate('user', 'name username email')
-    .sort({ timestamp: -1 })
-    .limit(50);
-    
-    res.json({ predictions });
-  } catch (err) {
-    console.error('Error /api/doctor/pending-reviews:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Xem chi tiết 1 chẩn đoán
-app.get('/api/doctor/prediction/:id', isAuth, attachUser, requireRole('doctor', 'admin'), async (req, res) => {
-  try {
-    const prediction = await Prediction.findById(req.params.id)
-      .populate('user', 'name username email phone')
-      .populate('reviewedBy', 'name specialization');
-    
-    if (!prediction) {
-      return res.status(404).json({ error: 'Prediction not found' });
-    }
-    
-    res.json({ prediction });
-  } catch (err) {
-    console.error('Error /api/doctor/prediction:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Review/Confirm chẩn đoán
-app.post('/api/doctor/review-prediction/:id', isAuth, attachUser, requireRole('doctor', 'admin'), async (req, res) => {
-  try {
-    const { status, doctorNotes, finalDiagnosis, prescription, followUpDate, recommendedTests } = req.body;
-    
-    const prediction = await Prediction.findById(req.params.id);
-    if (!prediction) {
-      return res.status(404).json({ error: 'Prediction not found' });
-    }
-    
-    prediction.status = status || 'confirmed';
-    prediction.reviewedBy = req.session.userId; // Dùng session thay vì req.user._id
-    prediction.reviewDate = new Date();
-    prediction.doctorNotes = doctorNotes;
-    prediction.finalDiagnosis = finalDiagnosis || prediction.results;
-    prediction.prescription = prescription;
-    prediction.followUpDate = followUpDate;
-    prediction.recommendedTests = recommendedTests;
-    
-    await prediction.save();
-    
-    console.log('✅ Prediction reviewed:', prediction._id, 'by doctor:', prediction.reviewedBy);
-    
-    // 🔔 Notify patient about review
-    if (prediction.user) {
-      const doctor = await User.findById(req.session.userId);
-      await createAndEmitNotification(
-        prediction.user,
-        'prediction_reviewed',
-        'Chẩn đoán đã được bác sĩ xem xét',
-        `Bác sĩ ${doctor?.name || 'Bác sĩ'} đã xem xét chẩn đoán của bạn`,
-        `/patient/my-predictions`,
-        { relatedPrediction: prediction._id }
-      );
-    }
-    
-    res.json({ 
-      message: 'Prediction reviewed successfully',
-      prediction 
-    });
-  } catch (err) {
-    console.error('Error /api/doctor/review-prediction:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Thêm ghi chú cho bệnh nhân
-app.post('/api/doctor/add-note', isAuth, attachUser, requireRole('doctor', 'admin'), async (req, res) => {
-  try {
-    const { patientId, predictionId, noteType, content, prescription, isPrivate } = req.body;
-    
-    const note = await DoctorNote.create({
-      patient: patientId,
-      doctor: req.user._id,
-      prediction: predictionId,
-      noteType,
-      content,
-      prescription,
-      isPrivate
-    });
-    
-    res.json({ 
-      message: 'Note added successfully',
-      note 
-    });
-  } catch (err) {
-    console.error('Error /api/doctor/add-note:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Danh sách yêu cầu tư vấn
-app.get('/api/doctor/consultations', isAuth, attachUser, requireRole('doctor', 'admin'), async (req, res) => {
-  try {
-    // Define urgency order for sorting
-    const urgencyOrder = { 'high': 1, 'medium': 2, 'low': 3 };
-    
-    const consultations = await ConsultationRequest.find({
-      assignedDoctor: req.user._id,
-      status: { $in: ['pending', 'in_progress'] }
-    })
-    .populate('patient', 'name email phone')
-    .populate('prediction')
-    .sort({ createdAt: 1 }); // Get oldest first, then sort by urgency in code
-    
-    // Sort by urgency (high first) then by createdAt (oldest first)
-    consultations.sort((a, b) => {
-      const urgencyDiff = (urgencyOrder[a.urgency] || 999) - (urgencyOrder[b.urgency] || 999);
-      if (urgencyDiff !== 0) return urgencyDiff;
-      return new Date(a.createdAt) - new Date(b.createdAt);
-    });
-    
-    res.json({ consultations });
-  } catch (err) {
-    console.error('Error /api/doctor/consultations:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Phản hồi yêu cầu tư vấn
-app.post('/api/doctor/respond-consultation/:id', isAuth, attachUser, requireRole('doctor', 'admin'), async (req, res) => {
-  try {
-    const { message, actions } = req.body;
-    
-    const consultation = await ConsultationRequest.findById(req.params.id);
-    if (!consultation) {
-      return res.status(404).json({ error: 'Consultation not found' });
-    }
-    
-    // Check ownership: Only assigned doctor can respond (unless admin)
-    if (req.user.role === 'doctor' && consultation.assignedDoctor.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ error: 'You are not authorized to respond to this consultation' });
-    }
-    
-    consultation.status = 'completed';
-    consultation.response = {
-      doctor: req.user._id,
-      responseDate: new Date(),
-      message,
-      actions: actions || []
-    };
-    
-    await consultation.save();
-    
-    // 🔔 Notify patient about response
-    await createAndEmitNotification(
-      consultation.patient,
-      'consultation_responded',
-      'Bác sĩ đã phản hồi tư vấn',
-      `Bác sĩ ${req.user.name} đã phản hồi yêu cầu tư vấn của bạn`,
-      `/patient/consultations`,
-      { relatedConsultation: consultation._id }
-    );
-    
-    res.json({ 
-      message: 'Response sent successfully',
-      consultation 
-    });
-  } catch (err) {
-    console.error('Error /api/doctor/respond-consultation:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// ========== PATIENT API ENDPOINTS ==========
-
-// Bệnh nhân yêu cầu tư vấn
-app.post('/api/patient/request-consultation', isAuth, attachUser, requireRole('patient'), async (req, res) => {
-  try {
-    const { predictionId, urgency, message, symptoms } = req.body;
-
-    if (!predictionId) {
-      return res.status(400).json({ error: 'Missing predictionId' });
-    }
-
-    // Xác nhận prediction thuộc về bệnh nhân hiện tại
-    const prediction = await Prediction.findOne({
-      _id: predictionId,
-      user: req.session.userId
-    });
-
-    if (!prediction) {
-      return res.status(404).json({ error: 'Prediction not found' });
-    }
-
-    if (prediction.consultationRequested) {
-      return res.status(400).json({ error: 'Consultation already requested for this prediction' });
-    }
-    
-    // Tìm bác sĩ available (tạm thời lấy random doctor)
-    const doctor = await User.findOne({ role: 'doctor', isVerified: true, isActive: true });
-    if (!doctor) {
-      return res.status(404).json({ error: 'No doctor available' });
-    }
-    
-    const consultation = await ConsultationRequest.create({
-      patient: req.user._id,
-      assignedDoctor: doctor._id,
-      prediction: prediction._id,
-      urgency: urgency || 'medium',
-      message,
-      symptoms
-    });
-    
-    // Cập nhật prediction
-    prediction.consultationRequested = true;
-    prediction.urgency = urgency;
-    await prediction.save();
-    
-    // 🔔 Notify assigned doctor
-    await createAndEmitNotification(
-      doctor._id,
-      'consultation_requested',
-      'Yêu cầu tư vấn mới',
-      `${req.user.name} yêu cầu tư vấn với mức độ ${urgency === 'high' ? 'khẩn cấp' : urgency === 'medium' ? 'trung bình' : 'thấp'}`,
-      `/doctor/consultations`,
-      { relatedConsultation: consultation._id }
-    );
-    
-    res.json({ 
-      message: 'Consultation requested successfully',
-      consultation 
-    });
-  } catch (err) {
-    console.error('Error /api/patient/request-consultation:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Lịch sử chẩn đoán của bệnh nhân
-app.get('/api/patient/my-predictions', isAuth, async (req, res) => {
-  try {
-    // ✅ Dùng req.session.userId thay vì req.user._id (không cần attachUser middleware)
-    const predictions = await Prediction.find({ user: req.session.userId })
-      .populate('reviewedBy', 'name specialization')
-      .sort({ timestamp: -1 });
-    
-    res.json({ predictions });
-  } catch (err) {
-    console.error('Error /api/patient/my-predictions:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Xem danh sách yêu cầu tư vấn của bệnh nhân
-app.get('/api/patient/my-consultations', isAuth, attachUser, requireRole('patient'), async (req, res) => {
-  try {
-    const consultations = await ConsultationRequest.find({ 
-      patient: req.user._id 
-    })
-    .populate('assignedDoctor', 'name specialization')
-    .populate({
-      path: 'prediction',
-      populate: {
-        path: 'reviewedBy',
-        select: 'name specialization'
-      }
-    })
-    .sort({ createdAt: -1 });
-    
-    res.json({ consultations });
-  } catch (err) {
-    console.error('Error /api/patient/my-consultations:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// ========== ADMIN API ENDPOINTS ==========
-
-// Quản lý tất cả users
-app.get('/api/admin/users', isAuth, attachUser, requireRole('admin'), async (req, res) => {
-  try {
-    const users = await User.find().select('-password').sort({ createdAt: -1 });
-    res.json({ users });
-  } catch (err) {
-    console.error('Error /api/admin/users:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Đổi role user
-app.put('/api/admin/users/:id/role', isAuth, attachUser, requireRole('admin'), async (req, res) => {
-  try {
-    const { role } = req.body;
-    
-    // ✅ Ngăn admin tự đổi role chính mình
-    if (req.params.id === req.session.userId.toString()) {
-      return res.status(400).json({ 
-        error: 'Không thể thay đổi vai trò của chính mình. Hãy nhờ admin khác.' 
-      });
-    }
-    
-    const user = await User.findByIdAndUpdate(
-      req.params.id,
-      { role },
-      { new: true }
-    ).select('-password');
-    
-    res.json({ message: 'Role updated', user });
-  } catch (err) {
-    console.error('Error /api/admin/users/role:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Active/Deactive user
-app.put('/api/admin/users/:id/status', isAuth, attachUser, requireRole('admin'), async (req, res) => {
-  try {
-    const { isActive, isVerified } = req.body;
-    
-    // ✅ Ngăn admin tự vô hiệu hóa chính mình
-    if (req.params.id === req.session.userId.toString() && isActive === false) {
-      return res.status(400).json({ 
-        error: 'Không thể vô hiệu hóa tài khoản của chính mình.' 
-      });
-    }
-    
-    const user = await User.findByIdAndUpdate(
-      req.params.id,
-      { isActive, isVerified },
-      { new: true }
-    ).select('-password');
-    
-    res.json({ message: 'Status updated', user });
-  } catch (err) {
-    console.error('Error /api/admin/users/status:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Thống kê toàn hệ thống
-app.get('/api/admin/statistics', isAuth, attachUser, requireRole('admin'), async (req, res) => {
-  try {
-    const totalUsers = await User.countDocuments();
-    const totalPatients = await User.countDocuments({ role: 'patient' });
-    const totalDoctors = await User.countDocuments({ role: 'doctor' });
-    const totalPredictions = await Prediction.countDocuments();
-    const pendingReviews = await Prediction.countDocuments({ status: 'pending_review' });
-    
-    res.json({
-      totalUsers,
-      totalPatients,
-      totalDoctors,
-      totalPredictions,
-      pendingReviews
-    });
-  } catch (err) {
-    console.error('Error /api/admin/statistics:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// ========== ANALYTICS API ENDPOINTS ==========
+// ========== ANALYTICS API ENDPOINTS (public access) ==========
 
 // Disease trends over time
-app.get('/api/analytics/disease-trends', isAuth, async (req, res) => {
+app.get('/api/analytics/disease-trends', async (req, res) => {
   try {
     const { startDate, endDate, disease } = req.query;
     
@@ -1818,7 +1748,7 @@ app.get('/api/analytics/disease-trends', isAuth, async (req, res) => {
 });
 
 // Risk distribution
-app.get('/api/analytics/risk-distribution', isAuth, async (req, res) => {
+app.get('/api/analytics/risk-distribution', async (req, res) => {
   try {
     const { startDate, endDate } = req.query;
     
@@ -1860,132 +1790,14 @@ app.get('/api/analytics/risk-distribution', isAuth, async (req, res) => {
   }
 });
 
-// Doctor performance metrics
-app.get('/api/analytics/doctor-performance', isAuth, attachUser, requireRole('doctor', 'admin'), async (req, res) => {
-  try {
-    const { startDate, endDate, doctorId } = req.query;
-    
-    // Build query
-    let query = { reviewedBy: { $exists: true, $ne: null } };
-    
-    if (startDate || endDate) {
-      query.reviewDate = {};
-      if (startDate) query.reviewDate.$gte = new Date(startDate);
-      if (endDate) query.reviewDate.$lte = new Date(endDate);
-    }
-    
-    // If not admin, only show own performance
-    if (req.user.role === 'doctor' && !doctorId) {
-      query.reviewedBy = req.user._id;
-    } else if (doctorId) {
-      query.reviewedBy = doctorId;
-    }
-    
-    const predictions = await Prediction.find(query)
-      .populate('reviewedBy', 'name specialization')
-      .select('reviewedBy reviewDate timestamp status');
-    
-    // Calculate metrics by doctor
-    const doctorMetrics = {};
-    
-    predictions.forEach(pred => {
-      const doctorId = pred.reviewedBy?._id?.toString();
-      if (!doctorId) return;
-      
-      if (!doctorMetrics[doctorId]) {
-        doctorMetrics[doctorId] = {
-          doctorName: pred.reviewedBy.name,
-          specialization: pred.reviewedBy.specialization,
-          totalReviewed: 0,
-          avgResponseTime: 0,
-          responseTimes: [],
-          statusBreakdown: {
-            confirmed: 0,
-            adjusted: 0,
-            rejected: 0
-          }
-        };
-      }
-      
-      doctorMetrics[doctorId].totalReviewed++;
-      doctorMetrics[doctorId].statusBreakdown[pred.status]++;
-      
-      // Calculate response time (hours)
-      if (pred.reviewDate && pred.timestamp) {
-        const responseTime = (new Date(pred.reviewDate) - new Date(pred.timestamp)) / (1000 * 60 * 60);
-        doctorMetrics[doctorId].responseTimes.push(responseTime);
-      }
-    });
-    
-    // Calculate average response times
-    Object.values(doctorMetrics).forEach(metrics => {
-      if (metrics.responseTimes.length > 0) {
-        metrics.avgResponseTime = metrics.responseTimes.reduce((a, b) => a + b, 0) / metrics.responseTimes.length;
-      }
-      delete metrics.responseTimes; // Remove raw data
-    });
-    
-    res.json({ doctorMetrics: Object.values(doctorMetrics) });
-  } catch (err) {
-    console.error('Error /api/analytics/doctor-performance:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
+// Doctor performance metrics (removed - no auth system)
+// app.get('/api/analytics/doctor-performance', ...)
 
-// Patient demographics
-app.get('/api/analytics/patient-demographics', isAuth, attachUser, requireRole('doctor', 'admin'), async (req, res) => {
-  try {
-    const predictions = await Prediction.find()
-      .populate('user', 'gender dateOfBirth')
-      .select('user inputData');
-    
-    const demographics = {
-      ageGroups: { '0-18': 0, '19-35': 0, '36-50': 0, '51-65': 0, '65+': 0 },
-      genderDistribution: { male: 0, female: 0, other: 0 },
-      totalPatients: 0
-    };
-    
-    const uniqueUsers = new Set();
-    
-    predictions.forEach(pred => {
-      if (!pred.user) return;
-      
-      const userId = pred.user._id.toString();
-      if (uniqueUsers.has(userId)) return;
-      uniqueUsers.add(userId);
-      
-      demographics.totalPatients++;
-      
-      // Gender
-      const gender = pred.user.gender || 'other';
-      demographics.genderDistribution[gender]++;
-      
-      // Age from DOB or inputData
-      let age = null;
-      if (pred.user.dateOfBirth) {
-        age = Math.floor((Date.now() - new Date(pred.user.dateOfBirth).getTime()) / (365.25 * 24 * 3600 * 1000));
-      } else if (pred.inputData?.Age) {
-        age = pred.inputData.Age;
-      }
-      
-      if (age !== null) {
-        if (age <= 18) demographics.ageGroups['0-18']++;
-        else if (age <= 35) demographics.ageGroups['19-35']++;
-        else if (age <= 50) demographics.ageGroups['36-50']++;
-        else if (age <= 65) demographics.ageGroups['51-65']++;
-        else demographics.ageGroups['65+']++;
-      }
-    });
-    
-    res.json({ demographics });
-  } catch (err) {
-    console.error('Error /api/analytics/patient-demographics:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
+// Patient demographics (removed - no auth system)
+// app.get('/api/analytics/patient-demographics', ...)
 
 // Summary analytics for dashboard
-app.get('/api/analytics/summary', isAuth, async (req, res) => {
+app.get('/api/analytics/summary', async (req, res) => {
   try {
     const { period = '30' } = req.query; // days
     const startDate = new Date();
@@ -2036,85 +1848,11 @@ app.get('/api/analytics/summary', isAuth, async (req, res) => {
   }
 });
 
-// ========== NOTIFICATION API ENDPOINTS ==========
+// ========== NOTIFICATION API ENDPOINTS REMOVED ==========
+// All notification endpoints have been removed since there is no user system
 
-// Get all notifications for current user
-app.get('/api/notifications', isAuth, async (req, res) => {
-  try {
-    const notifications = await Notification.find({ 
-      recipient: req.session.userId 
-    })
-    .sort({ createdAt: -1 })
-    .limit(50);
-    
-    res.json({ notifications });
-  } catch (err) {
-    console.error('Error /api/notifications:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Get unread notification count
-app.get('/api/notifications/unread-count', isAuth, async (req, res) => {
-  try {
-    const count = await Notification.countDocuments({ 
-      recipient: req.session.userId,
-      isRead: false
-    });
-    
-    res.json({ count });
-  } catch (err) {
-    console.error('Error /api/notifications/unread-count:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Mark notification as read
-app.put('/api/notifications/:id/read', isAuth, async (req, res) => {
-  try {
-    const notification = await Notification.findOneAndUpdate(
-      { 
-        _id: req.params.id,
-        recipient: req.session.userId 
-      },
-      { 
-        isRead: true,
-        readAt: new Date()
-      },
-      { new: true }
-    );
-    
-    if (!notification) {
-      return res.status(404).json({ error: 'Notification not found' });
-    }
-    
-    res.json({ notification });
-  } catch (err) {
-    console.error('Error /api/notifications/read:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Mark all notifications as read
-app.put('/api/notifications/read-all', isAuth, async (req, res) => {
-  try {
-    await Notification.updateMany(
-      { 
-        recipient: req.session.userId,
-        isRead: false
-      },
-      { 
-        isRead: true,
-        readAt: new Date()
-      }
-    );
-    
-    res.json({ message: 'All notifications marked as read' });
-  } catch (err) {
-    console.error('Error /api/notifications/read-all:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
+// ========== Socket.io Connection Management REMOVED ==========
+// Socket.io and notification system removed since there is no authentication
 
 // ========== Global Error Handler ==========
 app.use((err, req, res, next) => {
@@ -2122,6 +1860,20 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Internal server error', message: err.message });
 });
 
-// ========== Start server ==========
-const PORT = process.env.PORT || 5000;
-httpServer.listen(PORT, () => console.log(`🚀 Server listening on port ${PORT}`));
+// ========== Server Startup ==========
+const PORT = process.env.PORT || 5001;
+if (process.env.NODE_ENV !== 'test') {
+  httpServer.listen(PORT, () => {
+    console.log('');
+    console.log('🚀 AI Inference Server Started');
+    console.log(`   Port: ${PORT}`);
+    console.log(`   Mode: AI Only (No Database)`);
+    console.log(`   Endpoints:`);
+    console.log(`   - GET  /health`);
+    console.log(`   - POST /api/xray/detect`);
+    console.log('');
+  });
+}
+
+// Export app for testing
+module.exports = app;

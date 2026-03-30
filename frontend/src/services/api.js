@@ -30,17 +30,17 @@ function resolveBaseURL() {
   if (envBase) return envBase;
 
   // Fallback:
-  // - Dev: localhost:5000 (backend Node đang chạy port 5000)
+  // - Dev: localhost:5001 (backend Node đang chạy port 5001)
   // - Prod: same-origin (đã reverse proxy / deploy cùng domain)
   if (typeof window !== 'undefined') {
     const { hostname, origin } = window.location;
     if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      return 'http://localhost:5000';
+      return 'http://localhost:5001';
     }
     return origin;
   }
 
-  return 'http://localhost:5000';
+  return 'http://localhost:5001';
 }
 
 /** Chuẩn hoá lỗi Axios thành Error có message, status, data */
@@ -66,36 +66,16 @@ function normalizeAxiosError(error) {
 
 const api = axios.create({
   baseURL: resolveBaseURL(),
-  withCredentials: true, // ⚠️ cần thiết cho session cookie (express-session)
-  // Chẩn đoán lần đầu phải load model ML (TensorFlow, joblib) nên có thể lâu hơn 15s
+  withCredentials: false, // No credentials needed - no authentication
   timeout: 60000,        // 60s
 });
 
-// ====== Interceptors ======
+// ====== Interceptors (removed - no auth) ======
 
-/** Cho phép app đăng ký handler khi gặp 401 (chưa đăng nhập/hết phiên) */
-let onUnauthorized = null;
-export function setOnUnauthorized(handler) {
-  onUnauthorized = typeof handler === 'function' ? handler : null;
-}
-
-// Request: (tùy chọn) đính kèm Bearer token nếu bạn dùng JWT song song với session
-export function setAuthToken(token) {
-  if (token) {
-    api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-  } else {
-    delete api.defaults.headers.common['Authorization'];
-  }
-}
-
+// Response interceptor for error handling
 api.interceptors.response.use(
   (res) => res,
   (error) => {
-    if (error?.response?.status === 401 && onUnauthorized) {
-      try {
-        onUnauthorized(error);
-      } catch (_) {}
-    }
     return Promise.reject(normalizeAxiosError(error));
   }
 );
@@ -141,15 +121,15 @@ export function createAbortController() {
 export default api;
 
 /*
-Hướng dẫn nhanh:
+Hướng dẫn nhanh (No Authentication Version):
 1) Cấu hình ENV (chọn 1):
-   - Vite: đặt VITE_API_URL="http://localhost:5000" trong .env.local
-   - CRA:  đặt REACT_APP_API_URL="http://localhost:5000"
-   - Next: đặt NEXT_PUBLIC_API_URL="http://localhost:5000"
+   - Vite: đặt VITE_API_URL="http://localhost:5001" trong .env.local
+   - CRA:  đặt REACT_APP_API_URL="http://localhost:5001"
+   - Next: đặt NEXT_PUBLIC_API_URL="http://localhost:5001"
    - Hoặc set window.__API_BASE_URL__ trong index.html khi cần override runtime.
 
 2) Dùng trong component:
-   import api, { upload, download, setOnUnauthorized, createAbortController } from '@/services/api';
+   import api, { upload, download, createAbortController } from '@/services/api';
 
    useEffect(() => {
      const ac = createAbortController();
@@ -167,8 +147,5 @@ Hướng dẫn nhanh:
    // Download
    download('/export_excel', { disease, start_date, end_date }, 'lich_su_du_doan.xlsx');
 
-   // 401 handler (ví dụ điều hướng về /login)
-   setOnUnauthorized(() => {
-     window.location.href = '/login';
-   });
+   Note: No authentication required - all endpoints are public
 */

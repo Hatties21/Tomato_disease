@@ -222,12 +222,252 @@ DISEASE_INFO = {
     }
 }
 
+# ===== MLFLOW CONFIGURATION =====
+MLFLOW_TRACKING_URI = os.getenv('MLFLOW_TRACKING_URI', 'http://localhost:5000')
+MLFLOW_EXPERIMENT_NAME = 'cardiopulmonary-diagnosis'
+
+# ===== DVC CONFIGURATION =====
+DVC_REMOTE = 'storage'
+
+# ===== ARTIFACTS DIRECTORY =====
+ARTIFACTS_DIR = PROJECT_ROOT / 'Artifacts'
+ARTIFACTS_DIR.mkdir(exist_ok=True)
+
 # ===== LOGGING =====
 LOG_FILE = PROJECT_ROOT / 'logs' / 'ml_service.log'
 LOG_FILE.parent.mkdir(exist_ok=True)
 
 # ===== TREATMENT RECOMMENDATIONS =====
+# Evidence-based treatment protocols following current clinical guidelines
 TREATMENT_GUIDELINES = {
+    # ===== ACUTE CORONARY SYNDROME (ACS) =====
+    'stemi': {
+        'urgency': 'immediate',
+        'door_to_balloon_time': '< 90 minutes',
+        'immediate_actions': [
+            'Activate cardiac catheterization lab immediately',
+            'Aspirin 162-325mg chewed (if not contraindicated)',
+            'P2Y12 inhibitor loading dose (Clopidogrel 600mg or Ticagrelor 180mg)',
+            'Anticoagulation (Heparin or Enoxaparin)',
+            'Oxygen if SpO2 < 90%',
+            'Morphine for pain relief if needed'
+        ],
+        'reperfusion_strategy': {
+            'primary_pci': 'Preferred if available within 90 minutes',
+            'fibrinolysis': 'If PCI not available within 120 minutes and no contraindications',
+            'transfer_for_pci': 'If presenting to non-PCI capable hospital'
+        },
+        'post_pci_medications': [
+            'Dual antiplatelet therapy (DAPT): Aspirin + P2Y12 inhibitor for 12 months',
+            'High-intensity statin (Atorvastatin 80mg or Rosuvastatin 40mg)',
+            'Beta-blocker (Metoprolol or Carvedilol)',
+            'ACE inhibitor or ARB (especially if EF < 40%)',
+            'Aldosterone antagonist if EF < 40% and no contraindications'
+        ],
+        'guidelines_reference': 'ACC/AHA 2021 STEMI Guidelines',
+        'contraindications': {
+            'aspirin': ['Active bleeding', 'Severe aspirin allergy'],
+            'fibrinolysis': ['Recent surgery', 'Active bleeding', 'History of hemorrhagic stroke']
+        }
+    },
+    'nstemi': {
+        'urgency': 'urgent',
+        'risk_stratification': 'Use GRACE or TIMI score',
+        'immediate_actions': [
+            'Aspirin 162-325mg',
+            'P2Y12 inhibitor',
+            'Anticoagulation',
+            'Beta-blocker',
+            'Statin',
+            'Oxygen if needed'
+        ],
+        'invasive_strategy': {
+            'immediate': 'If hemodynamically unstable, ongoing chest pain, or life-threatening arrhythmias',
+            'early_invasive': 'Within 24 hours if GRACE > 140 or high-risk features',
+            'ischemia_guided': 'If low-risk (GRACE < 108) and no high-risk features'
+        },
+        'medications': [
+            'DAPT for 12 months',
+            'High-intensity statin',
+            'Beta-blocker',
+            'ACE inhibitor/ARB',
+            'Consider aldosterone antagonist if EF < 40%'
+        ],
+        'guidelines_reference': 'ACC/AHA 2021 ACS Guidelines'
+    },
+    'unstable_angina': {
+        'urgency': 'urgent',
+        'immediate_actions': [
+            'Aspirin',
+            'Nitroglycerin sublingual',
+            'Beta-blocker',
+            'Consider P2Y12 inhibitor'
+        ],
+        'risk_assessment': 'TIMI or GRACE score',
+        'management': 'Similar to NSTEMI based on risk stratification'
+    },
+    
+    # ===== HEART FAILURE =====
+    'heart_failure_hfref': {
+        'urgency': 'varies',
+        'ejection_fraction': '< 40%',
+        'gdmt_medications': {
+            'first_line': [
+                'ACE inhibitor (e.g., Lisinopril 10-40mg daily) OR ARB if ACE-I not tolerated',
+                'OR ARNI (Sacubitril/Valsartan) if symptomatic despite ACE-I/ARB',
+                'Beta-blocker (Carvedilol, Metoprolol succinate, or Bisoprolol)',
+                'Mineralocorticoid receptor antagonist (Spironolactone 25-50mg or Eplerenone)',
+                'SGLT2 inhibitor (Dapagliflozin 10mg or Empagliflozin 10mg)'
+            ],
+            'diuretics': 'Loop diuretic (Furosemide) for volume overload',
+            'additional': [
+                'Hydralazine + Isosorbide dinitrate for African Americans or if ACE-I/ARB/ARNI not tolerated',
+                'Ivabradine if HR > 70 despite beta-blocker',
+                'Digoxin for symptom control in selected patients'
+            ]
+        },
+        'device_therapy': {
+            'icd': 'If EF ≤ 35% despite 3 months of GDMT',
+            'crt': 'If EF ≤ 35%, LBBB, QRS ≥ 150ms, and NYHA class II-IV'
+        },
+        'lifestyle': [
+            'Sodium restriction < 2-3g/day',
+            'Fluid restriction if severe (1.5-2L/day)',
+            'Daily weight monitoring',
+            'Cardiac rehabilitation'
+        ],
+        'guidelines_reference': 'ACC/AHA/HFSA 2022 Heart Failure Guidelines'
+    },
+    'heart_failure_hfpef': {
+        'urgency': 'varies',
+        'ejection_fraction': '≥ 50%',
+        'medications': [
+            'SGLT2 inhibitor (Dapagliflozin or Empagliflozin) - proven benefit',
+            'Diuretics for volume overload',
+            'Treat comorbidities: hypertension, diabetes, atrial fibrillation, coronary disease'
+        ],
+        'lifestyle': [
+            'Sodium restriction',
+            'Weight management',
+            'Exercise training'
+        ],
+        'guidelines_reference': 'ACC/AHA/HFSA 2022 Heart Failure Guidelines'
+    },
+    'acute_decompensated_hf': {
+        'urgency': 'immediate',
+        'immediate_actions': [
+            'Oxygen to maintain SpO2 > 90%',
+            'IV loop diuretic (Furosemide 40-80mg IV bolus)',
+            'Nitroglycerin if hypertensive',
+            'Consider non-invasive ventilation if respiratory distress'
+        ],
+        'monitoring': [
+            'Daily weights',
+            'Strict I/O monitoring',
+            'Electrolytes (especially potassium)',
+            'Renal function'
+        ]
+    },
+    
+    # ===== PNEUMONIA =====
+    'pneumonia_outpatient': {
+        'severity': 'CURB-65 0-1',
+        'setting': 'Outpatient',
+        'antibiotics': {
+            'previously_healthy_no_abx_3mo': [
+                'Amoxicillin 1g TID for 5-7 days',
+                'OR Doxycycline 100mg BID for 5-7 days',
+                'OR Macrolide (Azithromycin 500mg day 1, then 250mg days 2-5) if local resistance < 25%'
+            ],
+            'comorbidities_or_recent_abx': [
+                'Amoxicillin-clavulanate 875/125mg BID + Macrolide',
+                'OR Respiratory fluoroquinolone (Levofloxacin 750mg daily or Moxifloxacin 400mg daily)'
+            ]
+        },
+        'duration': '5-7 days (minimum 5 days)',
+        'follow_up': 'Clinical reassessment in 48-72 hours',
+        'guidelines_reference': 'IDSA/ATS 2019 CAP Guidelines'
+    },
+    'pneumonia_inpatient_non_icu': {
+        'severity': 'CURB-65 2',
+        'setting': 'Hospital ward',
+        'antibiotics': [
+            'Beta-lactam (Ceftriaxone 1-2g IV daily or Ampicillin-sulbactam 1.5-3g IV q6h)',
+            'PLUS Macrolide (Azithromycin 500mg IV/PO daily)',
+            'OR Respiratory fluoroquinolone monotherapy (Levofloxacin 750mg IV/PO daily)'
+        ],
+        'duration': 'Minimum 5 days, can extend based on clinical stability',
+        'switch_to_po': 'When clinically stable, afebrile, able to take PO',
+        'guidelines_reference': 'IDSA/ATS 2019 CAP Guidelines'
+    },
+    'pneumonia_icu': {
+        'severity': 'CURB-65 ≥ 3 or PSI class IV-V',
+        'setting': 'ICU',
+        'antibiotics': {
+            'standard': [
+                'Beta-lactam (Ceftriaxone 2g IV daily or Cefotaxime 1-2g IV q8h)',
+                'PLUS Macrolide (Azithromycin 500mg IV daily)',
+                'OR Beta-lactam PLUS Respiratory fluoroquinolone'
+            ],
+            'pseudomonas_risk': [
+                'Anti-pseudomonal beta-lactam (Piperacillin-tazobactam 4.5g IV q6h or Cefepime 2g IV q8h)',
+                'PLUS Fluoroquinolone (Levofloxacin or Ciprofloxacin)',
+                'OR PLUS Aminoglycoside + Macrolide'
+            ],
+            'mrsa_risk': [
+                'Add Vancomycin 15-20mg/kg IV q8-12h (target trough 15-20)',
+                'OR Linezolid 600mg IV q12h'
+            ]
+        },
+        'supportive_care': [
+            'Oxygen/mechanical ventilation as needed',
+            'Fluid resuscitation',
+            'Vasopressors if septic shock',
+            'Corticosteroids if refractory shock'
+        ],
+        'guidelines_reference': 'IDSA/ATS 2019 CAP Guidelines, Surviving Sepsis Campaign 2021'
+    },
+    
+    # ===== COPD EXACERBATION =====
+    'copd_exacerbation_mild': {
+        'severity': 'Mild (increased symptoms, no respiratory failure)',
+        'setting': 'Outpatient',
+        'bronchodilators': [
+            'Increase frequency of short-acting bronchodilators',
+            'SABA (Albuterol) 2-4 puffs q4-6h PRN',
+            'Consider adding SAMA (Ipratropium) if not already on LAMA'
+        ],
+        'corticosteroids': 'Prednisone 40mg PO daily for 5 days',
+        'antibiotics': {
+            'indications': 'If increased sputum purulence + increased dyspnea or sputum volume',
+            'choices': [
+                'Amoxicillin-clavulanate 875/125mg BID for 5-7 days',
+                'OR Doxycycline 100mg BID for 5-7 days',
+                'OR Azithromycin 500mg day 1, then 250mg days 2-5',
+                'OR Respiratory fluoroquinolone if risk factors for Pseudomonas'
+            ]
+        },
+        'follow_up': '48-72 hours',
+        'guidelines_reference': 'GOLD 2023 COPD Guidelines'
+    },
+    'copd_exacerbation_moderate_severe': {
+        'severity': 'Moderate to severe (respiratory failure)',
+        'setting': 'Hospital/ICU',
+        'oxygen': 'Target SpO2 88-92%',
+        'bronchodilators': [
+            'SABA + SAMA nebulized q4-6h',
+            'Consider IV aminophylline if inadequate response'
+        ],
+        'corticosteroids': 'Prednisone 40mg PO daily OR Methylprednisolone 125mg IV q6h for 5 days',
+        'antibiotics': 'Same as mild, but consider IV if severe or unable to take PO',
+        'ventilatory_support': {
+            'niv': 'Non-invasive ventilation (BiPAP) if pH 7.25-7.35, PaCO2 > 45mmHg',
+            'invasive': 'Intubation if NIV fails or contraindicated'
+        },
+        'guidelines_reference': 'GOLD 2023 COPD Guidelines'
+    },
+    
+    # ===== EXISTING DISEASES (ENHANCED) =====
     'diabetes': {
         'low_risk': {
             'lifestyle': [
@@ -412,28 +652,154 @@ TREATMENT_GUIDELINES = {
     }
 }
 
-# Drug interactions warnings
+# Drug interactions and contraindications database
 DRUG_INTERACTIONS = {
-    'metformin': {
-        'avoid_with': ['alcohol', 'iodinated contrast'],
-        'warning': 'Tránh uống rượu khi dùng Metformin. Thông báo bác sĩ trước khi chụp CT có thuốc cản quang.'
-    },
+    # ===== CARDIOVASCULAR MEDICATIONS =====
     'aspirin': {
-        'avoid_with': ['warfarin', 'other_nsaids', 'alcohol'],
-        'warning': 'Không dùng chung với thuốc chống đông máu khác. Tránh rượu bia.'
+        'avoid_with': ['warfarin', 'other_nsaids', 'alcohol', 'clopidogrel_high_dose'],
+        'warning': 'Không dùng chung với thuốc chống đông máu khác. Tránh rượu bia. Nguy cơ chảy máu tăng.',
+        'contraindications': ['Active bleeding', 'Severe aspirin allergy', 'Hemophilia'],
+        'alternatives': ['Clopidogrel', 'Ticagrelor']
+    },
+    'clopidogrel': {
+        'avoid_with': ['omeprazole', 'esomeprazole', 'warfarin'],
+        'warning': 'Tránh thuốc ức chế bơm proton (PPI) như omeprazole. Nguy cơ chảy máu khi dùng chung với chống đông.',
+        'contraindications': ['Active bleeding', 'Severe hepatic impairment'],
+        'alternatives': ['Ticagrelor', 'Prasugrel']
+    },
+    'ticagrelor': {
+        'avoid_with': ['strong_cyp3a4_inhibitors', 'simvastatin_high_dose'],
+        'warning': 'Tránh thuốc ức chế CYP3A4 mạnh. Hạn chế Simvastatin ≤ 40mg/day.',
+        'contraindications': ['Active bleeding', 'History of intracranial hemorrhage'],
+        'alternatives': ['Clopidogrel', 'Prasugrel']
+    },
+    'warfarin': {
+        'avoid_with': ['aspirin', 'nsaids', 'many_antibiotics', 'vitamin_k_rich_foods'],
+        'warning': 'Tương tác với nhiều thuốc và thực phẩm. Cần theo dõi INR thường xuyên. Tránh rau xanh nhiều vitamin K.',
+        'contraindications': ['Pregnancy', 'Active bleeding', 'Severe hepatic disease'],
+        'alternatives': ['DOACs (Apixaban, Rivaroxaban, Dabigatran)']
     },
     'statin': {
-        'avoid_with': ['grapefruit', 'certain_antibiotics'],
-        'warning': 'Tránh ăn bưởi khi dùng statin. Thông báo bác sĩ nếu dùng kháng sinh.'
+        'avoid_with': ['grapefruit', 'certain_antibiotics', 'azole_antifungals', 'cyclosporine'],
+        'warning': 'Tránh ăn bưởi khi dùng statin. Thông báo bác sĩ nếu dùng kháng sinh. Nguy cơ tổn thương cơ (rhabdomyolysis).',
+        'contraindications': ['Active liver disease', 'Pregnancy', 'Breastfeeding'],
+        'monitoring': 'Liver enzymes, CK if muscle symptoms',
+        'alternatives': ['Ezetimibe', 'PCSK9 inhibitors']
     },
     'ace_inhibitors': {
-        'avoid_with': ['potassium_supplements', 'nsaids'],
-        'warning': 'Hạn chế thực phẩm giàu kali. Tránh thuốc giảm đau NSAID.'
+        'avoid_with': ['potassium_supplements', 'nsaids', 'arbs', 'aliskiren_in_diabetes'],
+        'warning': 'Hạn chế thực phẩm giàu kali. Tránh thuốc giảm đau NSAID. Nguy cơ tăng kali máu và suy thận.',
+        'contraindications': ['Pregnancy', 'Bilateral renal artery stenosis', 'History of angioedema'],
+        'monitoring': 'Renal function, potassium',
+        'alternatives': ['ARBs', 'Calcium channel blockers']
     },
+    'arbs': {
+        'avoid_with': ['potassium_supplements', 'nsaids', 'ace_inhibitors'],
+        'warning': 'Tương tự ACE inhibitors. Tránh dùng chung với ACE-I.',
+        'contraindications': ['Pregnancy', 'Bilateral renal artery stenosis'],
+        'monitoring': 'Renal function, potassium',
+        'alternatives': ['ACE inhibitors', 'Calcium channel blockers']
+    },
+    'beta_blockers': {
+        'avoid_with': ['verapamil', 'diltiazem', 'clonidine'],
+        'warning': 'Không ngừng đột ngột (nguy cơ rebound hypertension). Tránh dùng chung với calcium channel blockers non-dihydropyridine.',
+        'contraindications': ['Severe bradycardia', 'Heart block', 'Decompensated heart failure', 'Severe asthma'],
+        'monitoring': 'Heart rate, blood pressure',
+        'alternatives': ['Calcium channel blockers', 'Other antihypertensives']
+    },
+    'digoxin': {
+        'avoid_with': ['amiodarone', 'verapamil', 'quinidine', 'macrolides'],
+        'warning': 'Nhiều tương tác thuốc. Cần theo dõi nồng độ digoxin trong máu. Nguy cơ độc tính cao.',
+        'contraindications': ['Ventricular fibrillation', 'Heart block'],
+        'monitoring': 'Digoxin level, potassium, renal function',
+        'alternatives': ['Beta-blockers', 'Calcium channel blockers']
+    },
+    'amiodarone': {
+        'avoid_with': ['warfarin', 'digoxin', 'statins', 'many_drugs'],
+        'warning': 'Tương tác với rất nhiều thuốc. Độc tính gan, phổi, tuyến giáp. Cần theo dõi sát.',
+        'contraindications': ['Severe sinus node dysfunction', 'Heart block', 'Thyroid disease'],
+        'monitoring': 'Thyroid function, liver enzymes, pulmonary function, ECG',
+        'alternatives': ['Sotalol', 'Dronedarone', 'Catheter ablation']
+    },
+    
+    # ===== ANTIBIOTICS =====
+    'fluoroquinolones': {
+        'avoid_with': ['nsaids', 'corticosteroids', 'antacids', 'dairy_products'],
+        'warning': 'Nguy cơ gân đứt, neuropathy ngoại biên. Tránh dùng với sữa, thuốc kháng acid. Tăng nguy cơ QT prolongation.',
+        'contraindications': ['Myasthenia gravis', 'Tendon disorders', 'QT prolongation'],
+        'monitoring': 'Tendon pain, neuropathy symptoms',
+        'alternatives': ['Beta-lactams', 'Macrolides']
+    },
+    'macrolides': {
+        'avoid_with': ['statins', 'warfarin', 'digoxin', 'drugs_prolonging_qt'],
+        'warning': 'Nguy cơ QT prolongation, tương tác với nhiều thuốc qua CYP3A4.',
+        'contraindications': ['QT prolongation', 'Severe hepatic impairment'],
+        'monitoring': 'ECG if risk factors for QT prolongation',
+        'alternatives': ['Doxycycline', 'Fluoroquinolones']
+    },
+    
+    # ===== DIABETES MEDICATIONS =====
+    'metformin': {
+        'avoid_with': ['alcohol', 'iodinated_contrast'],
+        'warning': 'Tránh uống rượu khi dùng Metformin. Ngừng trước khi chụp CT có thuốc cản quang. Nguy cơ lactic acidosis.',
+        'contraindications': ['Severe renal impairment (eGFR < 30)', 'Metabolic acidosis', 'Severe hepatic disease'],
+        'monitoring': 'Renal function, vitamin B12',
+        'alternatives': ['SGLT2 inhibitors', 'DPP-4 inhibitors']
+    },
+    'sglt2_inhibitors': {
+        'avoid_with': ['loop_diuretics_high_dose'],
+        'warning': 'Nguy cơ nhiễm trùng đường tiết niệu, nhiễm nấm sinh dục. Nguy cơ ketoacidosis. Tăng nguy cơ mất nước.',
+        'contraindications': ['Type 1 diabetes', 'Severe renal impairment', 'Recurrent UTIs'],
+        'monitoring': 'Renal function, volume status, ketones if sick',
+        'alternatives': ['GLP-1 agonists', 'DPP-4 inhibitors']
+    },
+    'insulin': {
+        'avoid_with': ['alcohol', 'beta_blockers_mask_hypoglycemia'],
+        'warning': 'Nguy cơ hạ đường huyết. Beta-blockers có thể che giấu triệu chứng hạ đường huyết.',
+        'contraindications': ['Hypoglycemia'],
+        'monitoring': 'Blood glucose frequently',
+        'alternatives': ['Oral antidiabetics depending on type']
+    },
+    
+    # ===== MENTAL HEALTH MEDICATIONS =====
     'ssri': {
+        'avoid_with': ['maoi', 'tramadol', 'alcohol', 'nsaids', 'anticoagulants'],
+        'warning': 'Không dùng chung với MAOI (cách nhau ít nhất 2 tuần). Tránh rượu bia. Nguy cơ chảy máu khi dùng với NSAID/anticoagulants. Nguy cơ serotonin syndrome.',
+        'contraindications': ['MAOI use within 14 days', 'Uncontrolled epilepsy'],
+        'monitoring': 'Mood, suicidal ideation (especially first weeks)',
+        'alternatives': ['SNRIs', 'Bupropion', 'Mirtazapine']
+    },
+    'snri': {
         'avoid_with': ['maoi', 'tramadol', 'alcohol'],
-        'warning': 'Không dùng chung với MAOI. Tránh rượu bia. Thông báo bác sĩ về tất cả thuốc đang dùng.'
+        'warning': 'Tương tự SSRI. Có thể tăng huyết áp. Nguy cơ serotonin syndrome.',
+        'contraindications': ['MAOI use within 14 days', 'Uncontrolled hypertension'],
+        'monitoring': 'Blood pressure, mood, suicidal ideation',
+        'alternatives': ['SSRIs', 'Bupropion', 'Mirtazapine']
+    },
+    'benzodiazepines': {
+        'avoid_with': ['alcohol', 'opioids', 'other_cns_depressants'],
+        'warning': 'Nguy cơ nghiện cao. Không dùng chung với rượu, opioids. Nguy cơ ức chế hô hấp. Không ngừng đột ngột.',
+        'contraindications': ['Severe respiratory disease', 'Sleep apnea', 'Myasthenia gravis'],
+        'monitoring': 'Dependence, respiratory depression',
+        'alternatives': ['SSRIs', 'Buspirone', 'CBT']
+    },
+    
+    # ===== CORTICOSTEROIDS =====
+    'corticosteroids': {
+        'avoid_with': ['nsaids', 'live_vaccines', 'fluoroquinolones'],
+        'warning': 'Nguy cơ loét dạ dày khi dùng với NSAID. Tăng đường huyết. Ức chế miễn dịch. Không ngừng đột ngột nếu dùng dài ngày.',
+        'contraindications': ['Systemic fungal infections', 'Live vaccines'],
+        'monitoring': 'Blood glucose, blood pressure, bone density if long-term',
+        'alternatives': ['Inhaled corticosteroids for respiratory', 'Immunosuppressants for autoimmune']
     }
+}
+
+# Allergy cross-reactivity database
+ALLERGY_CROSS_REACTIVITY = {
+    'penicillin': ['amoxicillin', 'ampicillin', 'piperacillin', 'cephalosporins_low_risk'],
+    'sulfa': ['sulfamethoxazole', 'sulfasalazine', 'furosemide', 'thiazides'],
+    'aspirin': ['nsaids', 'salicylates'],
+    'codeine': ['morphine', 'hydrocodone', 'oxycodone']
 }
 
 # Risk level thresholds
@@ -442,3 +808,172 @@ RISK_THRESHOLDS = {
     'medium': (30, 70),
     'high': (70, 100)
 }
+
+# ===== DRUG CONTRAINDICATION CHECKING =====
+
+def check_drug_contraindications(recommended_medications, patient_data):
+    """
+    Check for drug contraindications based on patient allergies and comorbidities
+    
+    Args:
+        recommended_medications: List of recommended medication names
+        patient_data: Dictionary containing patient information including:
+            - allergies: List of known allergies
+            - comorbidities: List of existing conditions
+            - current_medications: List of current medications
+            
+    Returns:
+        dict: {
+            'safe_medications': List of medications without contraindications,
+            'contraindicated_medications': List of medications with contraindications,
+            'warnings': List of warning messages,
+            'alternatives': Dict mapping contraindicated drugs to alternatives
+        }
+    """
+    safe_medications = []
+    contraindicated_medications = []
+    warnings = []
+    alternatives = {}
+    
+    # Get patient data
+    patient_allergies = patient_data.get('allergies', [])
+    patient_comorbidities = patient_data.get('comorbidities', [])
+    current_medications = patient_data.get('current_medications', [])
+    
+    # Normalize to lowercase for comparison
+    patient_allergies_lower = [a.lower() for a in patient_allergies]
+    current_medications_lower = [m.lower() for m in current_medications]
+    
+    for medication in recommended_medications:
+        medication_lower = medication.lower().replace(' ', '_').replace('-', '_')
+        medication_for_display = medication  # Keep original for display
+        is_contraindicated = False
+        medication_warnings = []
+        
+        # Check each drug class in DRUG_INTERACTIONS
+        for drug_class, interaction_data in DRUG_INTERACTIONS.items():
+            # Normalize drug class for comparison (handle spaces, hyphens, and plurals)
+            drug_class_normalized = drug_class.replace('_', ' ').replace('-', ' ')
+            
+            # Check if medication matches drug class (handle singular/plural)
+            matches = False
+            if drug_class in medication_lower or drug_class_normalized in medication.lower():
+                matches = True
+            # Also check if medication is a substring of drug class (e.g., "ace inhibitor" matches "ace_inhibitors")
+            elif medication_lower in drug_class or medication.lower() in drug_class_normalized:
+                matches = True
+            # Check if drug class (without 's') matches medication
+            elif drug_class.rstrip('s') in medication_lower or drug_class_normalized.rstrip('s') in medication.lower():
+                matches = True
+            
+            if matches:
+                # Check for allergy cross-reactivity
+                for allergy in patient_allergies_lower:
+                    for allergy_class, cross_reactive_drugs in ALLERGY_CROSS_REACTIVITY.items():
+                        if allergy_class in allergy:
+                            if drug_class in cross_reactive_drugs or any(cr in medication_lower for cr in cross_reactive_drugs):
+                                is_contraindicated = True
+                                medication_warnings.append(
+                                    f"⚠️ CONTRAINDICATED: Patient has {allergy} allergy. {medication_for_display} may cause cross-reaction."
+                                )
+                                if interaction_data.get('alternatives'):
+                                    alternatives[medication_for_display] = interaction_data['alternatives']
+                
+                # Check for drug-drug interactions with current medications
+                avoid_with = interaction_data.get('avoid_with', [])
+                for current_med in current_medications_lower:
+                    for avoid_drug in avoid_with:
+                        if avoid_drug in current_med:
+                            medication_warnings.append(
+                                f"⚠️ WARNING: {medication_for_display} interacts with current medication {current_med}. {interaction_data.get('warning', '')}"
+                            )
+                
+                # Check for contraindications based on comorbidities
+                contraindications = interaction_data.get('contraindications', [])
+                for comorbidity in patient_comorbidities:
+                    comorbidity_lower = comorbidity.lower()
+                    for contraindication in contraindications:
+                        if contraindication.lower() in comorbidity_lower:
+                            is_contraindicated = True
+                            medication_warnings.append(
+                                f"⚠️ CONTRAINDICATED: Patient has {comorbidity}. {medication_for_display} is contraindicated."
+                            )
+                            if interaction_data.get('alternatives'):
+                                alternatives[medication_for_display] = interaction_data['alternatives']
+                
+                # Add general warning if exists
+                if interaction_data.get('warning') and not is_contraindicated:
+                    medication_warnings.append(f"ℹ️ {interaction_data['warning']}")
+                
+                # Add monitoring requirements
+                if interaction_data.get('monitoring'):
+                    medication_warnings.append(f"📊 Monitoring required: {interaction_data['monitoring']}")
+        
+        # Categorize medication
+        if is_contraindicated:
+            contraindicated_medications.append(medication_for_display)
+        else:
+            safe_medications.append(medication_for_display)
+        
+        # Add warnings
+        if medication_warnings:
+            warnings.extend(medication_warnings)
+    
+    return {
+        'safe_medications': safe_medications,
+        'contraindicated_medications': contraindicated_medications,
+        'warnings': warnings,
+        'alternatives': alternatives
+    }
+
+
+def get_alternative_medications(contraindicated_drug):
+    """
+    Get alternative medications for a contraindicated drug
+    
+    Args:
+        contraindicated_drug: Name of the contraindicated medication
+        
+    Returns:
+        list: List of alternative medications
+    """
+    contraindicated_drug_lower = contraindicated_drug.lower().replace(' ', '_').replace('-', '_')
+    
+    for drug_class, interaction_data in DRUG_INTERACTIONS.items():
+        # Normalize drug class for comparison
+        drug_class_normalized = drug_class.replace('_', ' ').replace('-', ' ')
+        
+        # Check if medication matches drug class (handle singular/plural)
+        matches = False
+        if drug_class in contraindicated_drug_lower or drug_class_normalized in contraindicated_drug.lower():
+            matches = True
+        elif contraindicated_drug_lower in drug_class or contraindicated_drug.lower() in drug_class_normalized:
+            matches = True
+        elif drug_class.rstrip('s') in contraindicated_drug_lower or drug_class_normalized.rstrip('s') in contraindicated_drug.lower():
+            matches = True
+        
+        if matches:
+            return interaction_data.get('alternatives', [])
+    
+    return []
+
+
+def check_allergy_cross_reactivity(patient_allergies):
+    """
+    Check for potential cross-reactive allergies
+    
+    Args:
+        patient_allergies: List of known patient allergies
+        
+    Returns:
+        dict: Mapping of allergies to cross-reactive drugs to avoid
+    """
+    cross_reactive_warnings = {}
+    
+    for allergy in patient_allergies:
+        allergy_lower = allergy.lower()
+        for allergy_class, cross_reactive_drugs in ALLERGY_CROSS_REACTIVITY.items():
+            if allergy_class in allergy_lower:
+                cross_reactive_warnings[allergy] = cross_reactive_drugs
+    
+    return cross_reactive_warnings

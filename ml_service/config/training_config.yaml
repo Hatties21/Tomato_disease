@@ -1,0 +1,268 @@
+# YOLOv8 Lung Detection Training Configuration
+# Complete configuration for training pipeline
+
+# Model Configuration
+model:
+  # Model size: yolov8n (nano), yolov8s (small), yolov8m (medium)
+  size: yolov8n
+  
+  # Use pretrained COCO weights for transfer learning
+  pretrained: true
+  
+  # Input image size (must be multiple of 32)
+  input_size: 640
+
+# Training Configuration
+training:
+  # Number of training epochs
+  epochs: 25
+  
+  # Batch size (auto-adjusted based on GPU memory)
+  batch_size: 32
+  
+  # Training device: cuda or cpu
+  device: cuda
+  
+  # Number of data loading workers
+  workers: 4
+  
+  # Random seed for reproducibility
+  random_seed: 42
+
+# Optimizer Configuration
+optimizer:
+  # Optimizer type: Adam, SGD, AdamW
+  type: Adam
+  
+  # Initial learning rate
+  lr0: 0.0001
+  
+  # Final learning rate (for cosine scheduler)
+  lrf: 0.01
+  
+  # Weight decay for regularization
+  weight_decay: 0.0005
+  
+  # Momentum (for SGD)
+  momentum: 0.937
+
+# Learning Rate Scheduler
+scheduler:
+  # Scheduler type: cosine, linear, step
+  type: cosine
+  
+  # Warmup epochs
+  warmup_epochs: 3
+  
+  # Warmup momentum
+  warmup_momentum: 0.8
+  
+  # Warmup bias learning rate
+  warmup_bias_lr: 0.1
+
+# Data Augmentation Configuration
+augmentation:
+  # HSV color space augmentation
+  hsv_h: 0.015  # Hue
+  hsv_s: 0.7    # Saturation
+  hsv_v: 0.4    # Value
+  
+  # Geometric augmentation
+  degrees: 10.0      # Rotation range (±degrees)
+  translate: 0.1     # Translation (fraction of image)
+  scale: 0.5         # Scale range (0.5 = 0.5x to 1.5x)
+  shear: 0.0         # Shear angle
+  perspective: 0.0   # Perspective distortion
+  
+  # Flip augmentation
+  flipud: 0.0  # Vertical flip probability (disabled for X-rays)
+  fliplr: 0.5  # Horizontal flip probability
+  
+  # Advanced augmentation (disabled for medical images)
+  mosaic: 0.0  # Mosaic augmentation
+  mixup: 0.0   # Mixup augmentation
+  copy_paste: 0.0  # Copy-paste augmentation
+
+# Checkpointing Configuration
+checkpointing:
+  # Save checkpoint every N epochs
+  save_period: 5
+  
+  # Early stopping patience (epochs without improvement)
+  patience: 5
+  
+  # Save best model based on mAP50
+  save_best: true
+  
+  # Save last model
+  save_last: true
+  
+  # Keep only last N checkpoints (0 = keep all)
+  keep_last_n: 3
+
+# Dataset Configuration
+dataset:
+  # Path to BBox_List_2017.csv
+  bbox_csv: data/BBox_List_2017.csv
+  
+  # Path to images directory
+  images_dir: data/images_001
+  
+  # Output directory for YOLO dataset
+  output_dir: data/yolo_lung_dataset
+  
+  # Dataset subset ratio (0.1 to 1.0)
+  # 0.3 = 30% of data for quick training
+  # 1.0 = 100% of data for full training
+  subset_ratio: 1.0
+  
+  # Train/validation split ratio
+  train_split: 0.8
+  
+  # Random seed for split
+  random_seed: 42
+
+# Disease Classes (14 lung diseases)
+disease_classes:
+  - Atelectasis
+  - Cardiomegaly
+  - Effusion
+  - Infiltration
+  - Mass
+  - Nodule
+  - Pneumonia
+  - Pneumothorax
+  - Consolidation
+  - Edema
+  - Emphysema
+  - Fibrosis
+  - Pleural_Thickening
+  - Hernia
+
+# Output Configuration
+output:
+  # Project directory for training runs
+  project: ml_service/train_model/yolo_training
+  
+  # Run name (null = auto-generated with timestamp)
+  name: null
+  
+  # Save training visualizations
+  save_visualizations: true
+  
+  # Save metrics to CSV
+  save_metrics_csv: true
+  
+  # Save metrics to JSON
+  save_metrics_json: true
+  
+  # Generate training report
+  generate_report: true
+
+# Validation Configuration
+validation:
+  # Validation frequency (every N epochs)
+  val_frequency: 1
+  
+  # Compute confusion matrix
+  compute_confusion_matrix: true
+  
+  # Save validation predictions
+  save_predictions: true
+  
+  # Number of prediction samples to save
+  num_prediction_samples: 10
+
+# Performance Configuration
+performance:
+  # Enable mixed precision training (FP16) - GPU only
+  amp: true
+  
+  # Cache images in RAM for faster training
+  cache: true
+  
+  # Use deterministic algorithms (slower but reproducible)
+  deterministic: false
+  
+  # Enable gradient checkpointing to save memory
+  gradient_checkpointing: false
+
+# Logging Configuration
+logging:
+  # Log level: DEBUG, INFO, WARNING, ERROR
+  level: INFO
+  
+  # Log directory
+  log_dir: logs
+  
+  # Log file pattern
+  log_file: training_{date}.log
+  
+  # Log to console
+  console: true
+  
+  # Log to file
+  file: true
+  
+  # Enable TensorBoard logging
+  tensorboard: false
+  
+  # TensorBoard log directory
+  tensorboard_dir: runs
+
+# Training Modes (Presets)
+# These can be selected with --mode argument
+modes:
+  quick:
+    epochs: 15
+    subset_ratio: 0.3
+    batch_size: 32
+    img_size: 512
+    description: "Quick training (2-3h GPU, 4-6h CPU)"
+  
+  balanced:
+    epochs: 20
+    subset_ratio: 0.5
+    batch_size: 32
+    img_size: 512
+    description: "Balanced training (4-5h GPU, 8-10h CPU)"
+  
+  full:
+    epochs: 25
+    subset_ratio: 1.0
+    batch_size: 32
+    img_size: 640
+    description: "Full training (6-8h GPU, 12-16h CPU)"
+
+# Accuracy Requirements
+requirements:
+  # Minimum mAP50 on validation set
+  min_map50: 0.65
+  
+  # Minimum mAP50-95 on validation set
+  min_map50_95: 0.40
+  
+  # Minimum precision
+  min_precision: 0.60
+  
+  # Minimum recall
+  min_recall: 0.70
+  
+  # Minimum recall for critical diseases
+  critical_diseases:
+    Pneumothorax: 0.85
+    Pleural Effusion: 0.85
+
+# Export Configuration
+export:
+  # Export to ONNX format
+  export_onnx: false
+  
+  # Export to TensorRT format (GPU only)
+  export_tensorrt: false
+  
+  # Verify exported models
+  verify_exports: true
+  
+  # Final model path
+  final_model_path: models/lung_detection_yolov8.pt

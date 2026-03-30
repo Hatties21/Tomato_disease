@@ -6,8 +6,10 @@ node_modules/
 venv/
 .venv_ocr/
 
-# Data folder
-data/
+# Data folder (ignore data but allow .dvc files)
+data/*
+!data/*.dvc
+!data/.gitignore
 
 # Environment variables
 .env
@@ -39,3 +41,19 @@ backend/dist/
 tmp/
 backend/tmp/
 backend/uploads/
+
+# Test files (keep structure, ignore content)
+backend/uploads/*.pdf
+backend/uploads/*.png
+backend/uploads/*.jpg
+backend/tmp/*
+
+.kiro
+
+backups/models_20260121
+
+antigravity
+
+docs
+
+data

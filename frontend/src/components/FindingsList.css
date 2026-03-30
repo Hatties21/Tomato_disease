@@ -1,0 +1,243 @@
+.findings-list {
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  overflow: hidden;
+}
+
+.triage-header {
+  padding: 20px;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  border-left: 5px solid #007bff;
+}
+
+.triage-info {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.triage-icon {
+  font-size: 32px;
+}
+
+.triage-info h3 {
+  margin: 0;
+  font-size: 20px;
+  color: #333;
+}
+
+.priority-score {
+  margin: 5px 0 0 0;
+  font-size: 14px;
+  color: #666;
+}
+
+.findings-summary {
+  padding: 20px;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.findings-summary h4 {
+  margin: 0;
+  font-size: 18px;
+  color: #333;
+}
+
+.no-findings {
+  margin: 10px 0 0 0;
+  color: #28a745;
+  font-style: italic;
+}
+
+.findings-items {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.finding-item {
+  padding: 20px;
+  border-bottom: 1px solid #e9ecef;
+  cursor: pointer;
+  transition: all 0.3s;
+  position: relative;
+}
+
+.finding-item:hover {
+  background: #f8f9fa;
+}
+
+.finding-item.hovered {
+  background: #e7f3ff;
+}
+
+.finding-item.selected {
+  background: #cfe2ff;
+  border-left: 4px solid #007bff;
+}
+
+.finding-item:last-child {
+  border-bottom: none;
+}
+
+.finding-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.finding-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: #007bff;
+  color: white;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.disease-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+}
+
+.finding-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.confidence-bar-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.confidence-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: #666;
+}
+
+.confidence-value {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.confidence-value.high {
+  color: #28a745;
+}
+
+.confidence-value.medium {
+  color: #ffc107;
+}
+
+.confidence-value.low {
+  color: #dc3545;
+}
+
+.confidence-bar {
+  height: 8px;
+  background: #e9ecef;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.confidence-fill {
+  height: 100%;
+  transition: width 0.3s ease;
+  border-radius: 4px;
+}
+
+.confidence-fill.high {
+  background: linear-gradient(90deg, #28a745 0%, #20c997 100%);
+}
+
+.confidence-fill.medium {
+  background: linear-gradient(90deg, #ffc107 0%, #fd7e14 100%);
+}
+
+.confidence-fill.low {
+  background: linear-gradient(90deg, #dc3545 0%, #e83e8c 100%);
+}
+
+.bbox-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #666;
+}
+
+.bbox-label {
+  font-weight: 600;
+}
+
+.bbox-coords {
+  font-family: 'Courier New', monospace;
+  background: #f8f9fa;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.finding-actions {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e9ecef;
+}
+
+.btn-highlight {
+  padding: 8px 16px;
+  background: #007bff;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.3s;
+}
+
+.btn-highlight:hover {
+  background: #0056b3;
+}
+
+.findings-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  padding: 20px;
+  background: #f8f9fa;
+  border-top: 1px solid #e9ecef;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #666;
+  font-weight: 500;
+}
+
+.stat-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: #007bff;
+}
+
+@media (max-width: 768px) {
+  .findings-stats {
+    grid-template-columns: 1fr;
+  }
+}

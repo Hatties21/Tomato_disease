@@ -10,6 +10,9 @@ import {
   Legend
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
+import TreatmentRecommendations from '../components/TreatmentRecommendations';
+import MedicalImageViewer from '../components/MedicalImageViewer';
+import RiskScoreCard, { FraminghamRiskCard, TIMIScoreCard, GRACEScoreCard, CHA2DS2VAScCard } from '../components/RiskScoreCard';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
@@ -189,145 +192,48 @@ export default function Result({ results: propResults }) {
         </div>
       )}
 
-      {/* Treatment Recommendations */}
+      {/* Treatment Recommendations - NEW ADVANCED COMPONENT */}
       {treatmentRecommendations && Object.keys(treatmentRecommendations).length > 0 && (
+        <TreatmentRecommendations 
+          recommendations={treatmentRecommendations}
+          patientAllergies={raw?.patientAllergies || []}
+        />
+      )}
+
+      {/* Risk Scores Display (if available) */}
+      {raw?.riskScores && (
         <div className="mb-xl">
           <h2 className="mb-lg" style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--gray-900)' }}>
-            💊 Khuyến nghị Điều trị
+            📊 Clinical Risk Scores
           </h2>
-          
-          <div className="grid-modern grid-modern-1" style={{ gap: 'var(--spacing-lg)' }}>
-            {Object.entries(treatmentRecommendations).map(([disease, rec], index) => (
-              <div key={disease} className="modern-card slide-up" style={{ animationDelay: `${0.4 + index * 0.1}s` }}>
-                <div className={`modern-card-header ${
-                  rec.risk_level === 'High' ? 'bg-danger' :
-                  rec.risk_level === 'Medium' ? 'bg-warning' :
-                  'bg-success'
-                }`} style={{
-                  background: rec.risk_level === 'High' 
-                    ? 'linear-gradient(135deg, #f44336 0%, #d32f2f 100%)'
-                    : rec.risk_level === 'Medium'
-                    ? 'linear-gradient(135deg, #ff9800 0%, #f57c00 100%)'
-                    : 'linear-gradient(135deg, #4caf50 0%, #388e3c 100%)'
-                }}>
-                  <div>
-                    <h5 style={{ margin: 0, fontSize: '1.25rem' }}>
-                      {disease.charAt(0).toUpperCase() + disease.slice(1)}
-                    </h5>
-                    <div style={{ fontSize: '0.875rem', opacity: 0.9, marginTop: '0.25rem' }}>
-                      Xác suất: {rec.probability.toFixed(1)}% • Mức độ: {rec.risk_level}
-                    </div>
-                  </div>
-                  <span className={`badge-modern ${
-                    rec.urgency === 'high' ? 'badge-modern-danger' :
-                    rec.urgency === 'medium' ? 'badge-modern-warning' :
-                    'badge-modern-success'
-                  }`} style={{ background: 'rgba(255,255,255,0.2)', color: 'white' }}>
-                    {rec.urgency === 'high' ? '🚨 Khẩn cấp' :
-                     rec.urgency === 'medium' ? '⚠️ Ưu tiên' :
-                     '✅ Theo dõi'}
-                  </span>
-                </div>
-                
-                <div className="modern-card-body">
-                  {/* Lifestyle Changes */}
-                  {rec.lifestyle_changes && rec.lifestyle_changes.length > 0 && (
-                    <div className="mb-lg">
-                      <div className="flex items-center gap-sm mb-md">
-                        <div className="stats-card-icon stats-card-icon-primary" style={{ width: '2rem', height: '2rem', fontSize: '1rem' }}>
-                          🏃
-                        </div>
-                        <h6 style={{ margin: 0, fontWeight: 600, color: 'var(--primary-700)' }}>
-                          Thay đổi lối sống
-                        </h6>
-                      </div>
-                      <ul style={{ marginLeft: '2.5rem', color: 'var(--gray-700)' }}>
-                        {rec.lifestyle_changes.map((item, idx) => (
-                          <li key={idx} style={{ marginBottom: '0.5rem' }}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Monitoring */}
-                  {rec.monitoring && rec.monitoring.length > 0 && (
-                    <div className="mb-lg">
-                      <div className="flex items-center gap-sm mb-md">
-                        <div className="stats-card-icon stats-card-icon-success" style={{ width: '2rem', height: '2rem', fontSize: '1rem' }}>
-                          📊
-                        </div>
-                        <h6 style={{ margin: 0, fontWeight: 600, color: 'var(--success-700)' }}>
-                          Theo dõi & Kiểm tra
-                        </h6>
-                      </div>
-                      <ul style={{ marginLeft: '2.5rem', color: 'var(--gray-700)' }}>
-                        {rec.monitoring.map((item, idx) => (
-                          <li key={idx} style={{ marginBottom: '0.5rem' }}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Medications */}
-                  {rec.medications && rec.medications.length > 0 && (
-                    <div className="mb-lg">
-                      <div className="flex items-center gap-sm mb-md">
-                        <div className="stats-card-icon stats-card-icon-warning" style={{ width: '2rem', height: '2rem', fontSize: '1rem' }}>
-                          💊
-                        </div>
-                        <h6 style={{ margin: 0, fontWeight: 600, color: 'var(--warning-700)' }}>
-                          Thuốc & Điều trị
-                        </h6>
-                      </div>
-                      <ul style={{ marginLeft: '2.5rem', color: 'var(--gray-700)' }}>
-                        {rec.medications.map((item, idx) => (
-                          <li key={idx} style={{ marginBottom: '0.5rem' }}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Drug Warnings */}
-                  {rec.drug_warnings && rec.drug_warnings.length > 0 && (
-                    <div className="alert-modern alert-modern-warning mb-md">
-                      <div className="alert-modern-icon">⚠️</div>
-                      <div className="alert-modern-content">
-                        <div className="alert-modern-title">Cảnh báo tương tác thuốc</div>
-                        <ul style={{ marginTop: '0.5rem', marginBottom: 0 }}>
-                          {rec.drug_warnings.map((warning, idx) => (
-                            <li key={idx}>{warning}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Mental Health Note */}
-                  {rec.note && (
-                    <div className="alert-modern alert-modern-info">
-                      <div className="alert-modern-icon">💡</div>
-                      <div className="alert-modern-content">
-                        <strong>Lưu ý:</strong> {rec.note}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
+          <div className="grid-modern grid-modern-2" style={{ gap: 'var(--spacing-lg)' }}>
+            {raw.riskScores.framingham && (
+              <FraminghamRiskCard 
+                score={raw.riskScores.framingham.score}
+                riskPercentage={raw.riskScores.framingham.riskPercentage}
+              />
+            )}
+            {raw.riskScores.timi && (
+              <TIMIScoreCard score={raw.riskScores.timi.score} />
+            )}
+            {raw.riskScores.grace && (
+              <GRACEScoreCard score={raw.riskScores.grace.score} />
+            )}
+            {raw.riskScores.cha2ds2vasc && (
+              <CHA2DS2VAScCard score={raw.riskScores.cha2ds2vasc.score} />
+            )}
           </div>
-          
-          {/* Disclaimer */}
-          <div className="alert-modern alert-modern-warning mt-lg">
-            <div className="alert-modern-icon">⚠️</div>
-            <div className="alert-modern-content">
-              <div className="alert-modern-title">Lưu ý quan trọng</div>
-              <p style={{ marginTop: '0.5rem', marginBottom: 0 }}>
-                Đây chỉ là khuyến nghị từ hệ thống AI hỗ trợ. 
-                Vui lòng tham khảo ý kiến bác sĩ chuyên khoa để được chẩn đoán và điều trị chính xác. 
-                Không tự ý dùng thuốc khi chưa có chỉ định của bác sĩ.
-              </p>
-            </div>
-          </div>
+        </div>
+      )}
+
+      {/* Medical Image Viewer (if X-ray available) */}
+      {raw?.xrayPath && (
+        <div className="mb-xl">
+          <MedicalImageViewer
+            imageUrl={raw.xrayPath}
+            heatmaps={raw?.heatmaps || {}}
+            showHeatmap={true}
+          />
         </div>
       )}
 

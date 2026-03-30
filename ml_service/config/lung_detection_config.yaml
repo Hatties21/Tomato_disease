@@ -1,0 +1,342 @@
+# X-ray Lung Detection Configuration
+# This file contains all configurable parameters for the lung detection pipeline
+
+# Model Configuration
+model:
+  # Model type: yolov8, yolo26
+  type: yolov8
+  
+  # Path to trained model weights (set to null for mock mode)
+  # YOLOv8: models/lung_detection_yolov8.pt
+  # YOLO26 Phase 1: models/yolo26-phase1-v1.0/training/weights/best.pt
+  path: models/lung_detection_yolov8.pt
+  
+  # Enable NMS-free detection (YOLO26 feature)
+  nms_free: true
+  
+  # Backbone architecture
+  backbone: efficientnet_b4
+  
+  # Input image size (width, height)
+  input_size: [512, 512]
+  
+  # Number of disease classes
+  num_classes: 14
+  
+  # Device: cuda or cpu
+  device: cpu
+  
+  # Confidence threshold for detections
+  confidence_threshold: 0.01
+  
+  # IoU threshold for NMS (ignored if nms_free=true)
+  iou_threshold: 0.45
+
+# Preprocessing Configuration
+preprocessing:
+  # Target image size for model input
+  target_size: [512, 512]
+  
+  # Apply CLAHE contrast enhancement
+  apply_clahe: false
+  
+  # CLAHE clip limit
+  clahe_clip_limit: 2.0
+  
+  # CLAHE tile grid size
+  clahe_tile_size: [8, 8]
+  
+  # Apply normalization
+  normalize: false
+  
+  # Normalization mean (VinDr-CXR dataset statistics)
+  normalize_mean: 0.485
+  
+  # Normalization standard deviation
+  normalize_std: 0.229
+  
+  # Enable lung segmentation (optional, slower)
+  lung_segmentation: false
+
+# Postprocessing Configuration
+postprocessing:
+  # Minimum confidence threshold for final output
+  confidence_threshold: 0.1
+  
+  # NMS IoU threshold
+  nms_threshold: 0.5
+  
+  # Maximum detections per image
+  max_detections: 50
+
+# Grad-CAM Configuration
+gradcam:
+  # Enable Grad-CAM heatmap generation
+  enabled: true
+  
+  # Target layer for gradient computation
+  target_layer: last_conv
+  
+  # Heatmap colormap: jet, hot, viridis
+  colormap: jet
+  
+  # Overlay opacity (0.0 to 1.0)
+  overlay_alpha: 0.4
+
+# Triage Configuration
+triage:
+  # Enable triage classification
+  enabled: true
+  
+  # Triage rules (disease -> priority score)
+  rules:
+    Pneumothorax:
+      priority: 100
+      level: critical
+      min_confidence: 0.7
+    
+    Pleural Effusion:
+      priority: 95
+      level: critical
+      min_confidence: 0.7
+      min_area_percent: 30
+    
+    Tuberculosis:
+      priority: 80
+      level: urgent
+      min_confidence: 0.6
+    
+    Mass:
+      priority: 75
+      level: urgent
+      min_confidence: 0.6
+      min_size_cm: 3
+    
+    Pneumonia:
+      priority: 70
+      level: urgent
+      min_confidence: 0.7
+
+# Segmentation Configuration (SAM 3)
+segmentation:
+  # Enable segmentation pipeline
+  enabled: true
+  
+  # SAM 3 Model Settings
+  sam3_model_path: models/sam3/sam3_vit_h.pth
+  sam3_model_variant: vit_h  # vit_h, vit_l, or vit_b
+  sam3_device: cuda
+  
+  # Segmentation Settings
+  confidence_threshold: 0.5
+  enable_text_prompts: false
+  
+  # Text Prompts (optional, for text-guided segmentation)
+  text_prompts:
+    Pneumonia: "lung consolidation with air bronchograms"
+    Pneumothorax: "air in pleural space"
+    Pleural Effusion: "fluid in pleural space"
+    Mass: "solid lung mass"
+    Nodule: "small round opacity"
+  
+  # Severity Thresholds (percentage of lung area)
+  severity_thresholds:
+    minimal: [0.0, 10.0]
+    mild: [10.0, 25.0]
+    moderate: [25.0, 50.0]
+    severe: [50.0, 75.0]
+    critical: [75.0, 100.0]
+  
+  # Disease-Specific Thresholds
+  disease_specific_thresholds:
+    Pneumothorax:
+      minimal: [0.0, 5.0]
+      mild: [5.0, 15.0]
+      moderate: [15.0, 30.0]
+      severe: [30.0, 50.0]
+      critical: [50.0, 100.0]
+    
+    Pleural Effusion:
+      minimal: [0.0, 10.0]
+      mild: [10.0, 25.0]
+      moderate: [25.0, 50.0]
+      severe: [50.0, 75.0]
+      critical: [75.0, 100.0]
+  
+  # Visualization Settings
+  visualization:
+    enabled: true
+    opacity: 0.4
+    show_metadata: true
+    
+    # Disease Colors (RGB)
+    colors:
+      Pneumonia: [255, 0, 0]        # Red
+      Pneumothorax: [255, 165, 0]   # Orange
+      Pleural Effusion: [0, 0, 255] # Blue
+      Atelectasis: [255, 255, 0]    # Yellow
+      Infiltration: [255, 0, 255]   # Magenta
+      Mass: [128, 0, 128]           # Purple
+      Nodule: [0, 255, 255]         # Cyan
+      Tuberculosis: [255, 128, 0]   # Dark Orange
+      Consolidation: [0, 255, 0]    # Green
+      Edema: [0, 128, 255]          # Light Blue
+      Emphysema: [128, 128, 0]      # Olive
+      Fibrosis: [128, 0, 0]         # Maroon
+      Cardiomegaly: [0, 128, 128]   # Teal
+      Pleural Thickening: [192, 192, 192]  # Silver
+      default: [0, 255, 0]          # Green
+  
+  # Export Settings
+  export:
+    enabled: true
+    output_dir: backend/uploads/segmentation_masks
+    formats:
+      - png
+      - coco_json
+      - rle
+  
+  # Temporal Tracking Settings
+  temporal_tracking:
+    enabled: true
+    storage_backend: filesystem
+    storage_path: backend/uploads/temporal_data
+  
+  # Performance Settings
+  performance:
+    batch_size: 4
+    enable_caching: true
+    max_cache_size_mb: 1024
+    max_inference_time_ms: 500
+
+# Export Configuration
+export:
+  # Directory for exported files
+  output_dir: backend/uploads/exports
+  
+  # Directory for heatmaps
+  heatmap_dir: backend/uploads/heatmaps
+  
+  # Save heatmaps automatically
+  save_heatmaps: true
+  
+  # Export formats
+  formats:
+    png: true
+    pdf: true
+    fhir: true
+
+# Performance Configuration
+performance:
+  # Enable caching
+  enable_cache: true
+  
+  # Cache size (number of images)
+  cache_size: 100
+  
+  # Batch size for batch processing
+  batch_size: 8
+  
+  # Number of worker threads for queue processing
+  num_workers: 1
+  
+  # Enable profiling
+  enable_profiling: false
+
+# Logging Configuration
+logging:
+  # Log level: DEBUG, INFO, WARNING, ERROR
+  level: INFO
+  
+  # Log directory
+  log_dir: logs
+  
+  # Log file name pattern
+  log_file: prediction_{date}.log
+  
+  # Enable performance logging
+  log_performance: true
+  
+  # Enable request logging
+  log_requests: true
+
+# Dataset Configuration (for training)
+dataset:
+  # Dataset name
+  name: VinDr-CXR
+  
+  # Dataset path
+  path: data/images_001
+  
+  # Annotations file
+  annotations: data/BBox_List_2017.csv
+  
+  # Train/test split ratio
+  train_split: 0.8
+  
+  # Data augmentation
+  augmentation:
+    enabled: true
+    rotation_range: 15
+    flip_horizontal: true
+    brightness_range: [0.8, 1.2]
+    zoom_range: [0.9, 1.1]
+
+# Training Configuration
+training:
+  # Number of epochs
+  epochs: 50
+  
+  # Batch size
+  batch_size: 16
+  
+  # Learning rate
+  learning_rate: 0.001
+  
+  # Optimizer: adam, sgd
+  optimizer: adam
+  
+  # Save checkpoint every N epochs
+  checkpoint_frequency: 5
+  
+  # Early stopping patience
+  early_stopping_patience: 10
+  
+  # Transfer learning
+  transfer_learning:
+    enabled: true
+    pretrained_weights: imagenet
+
+# API Configuration
+api:
+  # Host
+  host: 0.0.0.0
+  
+  # Port
+  port: 5000
+  
+  # Enable CORS
+  cors_enabled: true
+  
+  # Max request size (MB)
+  max_request_size: 50
+  
+  # Request timeout (seconds)
+  timeout: 60
+
+# Disease Classes
+disease_classes:
+  - Atelectasis
+  - Cardiomegaly
+  - Consolidation
+  - Edema
+  - Pleural Effusion
+  - Emphysema
+  - Fibrosis
+  - Infiltration
+  - Mass
+  - Nodule
+  - Pneumonia
+  - Pneumothorax
+  - Pleural Thickening
+  - Tuberculosis

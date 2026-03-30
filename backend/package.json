@@ -1,21 +1,22 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "Node.js backend for Health Prediction App",
+  "description": "Node.js backend for Health Prediction App (No Authentication)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "jest --detectOpenHandles --forceExit"
   },
   "dependencies": {
-    "bcrypt": "^6.0.0",
-    "connect-mongo": "^5.1.0",
     "cors": "^2.8.5",
     "dotenv": "^17.0.0",
     "exceljs": "^4.4.0",
     "express": "^5.1.0",
-    "express-session": "^1.18.1",
     "mongoose": "^8.16.1",
-    "multer": "^2.0.1",
-    "socket.io": "^4.8.1"
+    "multer": "^2.0.1"
+  },
+  "devDependencies": {
+    "jest": "^30.2.0",
+    "supertest": "^7.2.2"
   }
 }
