@@ -3,6 +3,7 @@ import sys
 import json
 import contextlib
 import logging
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -12,15 +13,25 @@ from PIL import Image
 # from tensorflow.keras.models import load_model
 # from tensorflow.keras.preprocessing.image import img_to_array
 
-# Import config
-from config import *
+# Setup paths
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+LOG_FILE = PROJECT_ROOT / 'logs' / 'ml_service.log'
+LOG_FILE.parent.mkdir(exist_ok=True)
+
+# Import model config
+try:
+    from model_config import *
+except ImportError:
+    # Fallback if model_config import fails
+    logger = logging.getLogger(__name__)
+    logger.warning("Could not import model_config, using defaults")
 
 # Setup logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s [%(levelname)s] %(message)s',
     handlers=[
-        logging.FileHandler(LOG_FILE),
+        logging.FileHandler(str(LOG_FILE)),
         logging.StreamHandler(sys.stderr)
     ]
 )
@@ -170,22 +181,39 @@ def predict(payload):
     explanations = {}
     errors = {}  # Track errors per disease for partial results
     
-    # Validate required fields
-    age_raw = payload.get('Age')
-    gender_raw = payload.get('Gender')
+    # ========== TASK 3.1: Extract clinical_data from nested structure ==========
+    # Backend sends clinical data nested under 'clinical_data' key
+    # We need to extract it and merge with top-level payload
+    clinical_data = payload.get('clinical_data')
+    if clinical_data and isinstance(clinical_data, dict):
+        logger.info("Extracting clinical_data from nested structure")
+        # Merge clinical_data into payload (clinical_data takes precedence)
+        payload = {**payload, **clinical_data}
+        logger.info(f"Merged clinical_data fields: {list(clinical_data.keys())}")
+    
+    # Validate required fields (make them optional if xray_path is provided)
+    age_raw = payload.get('Age') or payload.get('age')
+    gender_raw = payload.get('Gender') or payload.get('sex')
+    xray_path = payload.get('xray_path')
+    
+    # If only X-ray is provided (cardiac risk assessment), use default values
+    if xray_path and (age_raw is None or gender_raw is None):
+        logger.info("X-ray provided without Age/Gender, using defaults for cardiac risk assessment")
+        age_raw = age_raw or 50  # Default age
+        gender_raw = gender_raw or 1  # Default gender (male)
     
     if age_raw is None:
         logger.error("Missing required field: Age")
         return {
             'error': 'Missing required field: Age',
-            'details': 'Age is required for all predictions'
+            'details': 'Age is required for predictions (or provide X-ray image)'
         }
     
     if gender_raw is None:
         logger.error("Missing required field: Gender")
         return {
             'error': 'Missing required field: Gender',
-            'details': 'Gender is required for all predictions'
+            'details': 'Gender is required for predictions (or provide X-ray image)'
         }
     
     # Convert to proper types with validation
@@ -217,7 +245,11 @@ def predict(payload):
     logger.info(f"✓ Validated: Age={age}, Gender={gender_val}")
 
     # Check if user wants physical health prediction or mental health prediction
-    has_physical_data = payload.get('Glucose') or payload.get('BMI') or payload.get('Cholesterol')
+    has_physical_data = (
+        payload.get('Glucose') or payload.get('BMI') or payload.get('Cholesterol') or
+        # Also check for cardiac risk assessment fields (lowercase)
+        payload.get('chol') or payload.get('trestbps') or payload.get('thalach')
+    )
     has_mental_data = (
         payload.get('phq9_q1') is not None or 
         payload.get('gad7_q1') is not None or 
@@ -251,22 +283,286 @@ def predict(payload):
     # ========== HEART (with Clinical Risk Scores and ECG) ==========
     if 'heart' in MODELS and has_physical_data:
         try:
-            # Tabular prediction (existing)
+            # ========== TASK 3.2: Categorical value mapping ==========
+            # Map frontend numeric codes to model categorical values
+            cp_mapping = {0: 'TA', 1: 'ATA', 2: 'NAP', 3: 'ASY'}  # ChestPainType
+            restecg_mapping = {0: 'Normal', 1: 'ST', 2: 'LVH'}  # RestingECG
+            exang_mapping = {0: 'N', 1: 'Y'}  # ExerciseAngina
+            slope_mapping = {0: 'Up', 1: 'Flat', 2: 'Down'}  # ST_Slope
+            sex_mapping = {0: 'F', 1: 'M'}  # Sex
+            
+            # ========== TASK 3.1: Field name mapping ==========
+            # Map frontend field names to model feature names
+            field_mapping = {
+                'age': 'Age',
+                'trestbps': 'RestingBP',
+                'chol': 'Cholesterol',
+                'fbs': 'FastingBS',
+                'thalach': 'MaxHR',
+                'oldpeak': 'Oldpeak'
+            }
+            
+            # ========== TASK 3.4: Input validation ==========
+            # Check if we have clinical data for heart prediction
+            has_clinical_heart_data = any(k in payload for k in ['cp', 'trestbps', 'chol', 'thalach', 'oldpeak'])
+            
+            if has_clinical_heart_data:
+                # Validate required fields for clinical heart prediction
+                required_fields = ['age', 'sex', 'cp', 'trestbps', 'chol', 'fbs', 'restecg', 'thalach', 'exang', 'oldpeak', 'slope']
+                missing_fields = [f for f in required_fields if f not in payload]
+                
+                if missing_fields:
+                    logger.warning(f"Missing clinical fields for heart prediction: {missing_fields}")
+                    # Don't fail - just skip heart prediction
+                    raise ValueError(f"Missing required fields: {', '.join(missing_fields)}")
+                
+                # Validate value ranges
+                age_val = float(payload.get('age', age))
+                if not (30 <= age_val <= 100):
+                    raise ValueError(f"Age must be between 30-100, got {age_val}")
+                
+                trestbps_val = float(payload.get('trestbps', 0))
+                if not (90 <= trestbps_val <= 200):
+                    raise ValueError(f"RestingBP must be between 90-200, got {trestbps_val}")
+                
+                chol_val = float(payload.get('chol', 0))
+                if not (100 <= chol_val <= 600):
+                    raise ValueError(f"Cholesterol must be between 100-600, got {chol_val}")
+                
+                thalach_val = float(payload.get('thalach', 0))
+                if not (60 <= thalach_val <= 220):
+                    raise ValueError(f"MaxHR must be between 60-220, got {thalach_val}")
+                
+                oldpeak_val = float(payload.get('oldpeak', 0))
+                if not (0 <= oldpeak_val <= 6):
+                    raise ValueError(f"Oldpeak must be between 0-6, got {oldpeak_val}")
+                
+                # Validate categorical codes
+                cp_val = int(payload.get('cp', 0))
+                if cp_val not in [0, 1, 2, 3]:
+                    raise ValueError(f"ChestPainType code must be 0-3, got {cp_val}")
+                
+                sex_val = int(payload.get('sex', gender_val))
+                if sex_val not in [0, 1]:
+                    raise ValueError(f"Sex code must be 0-1, got {sex_val}")
+                
+                fbs_val = int(payload.get('fbs', 0))
+                if fbs_val not in [0, 1]:
+                    raise ValueError(f"FastingBS code must be 0-1, got {fbs_val}")
+                
+                restecg_val = int(payload.get('restecg', 0))
+                if restecg_val not in [0, 1, 2]:
+                    raise ValueError(f"RestingECG code must be 0-2, got {restecg_val}")
+                
+                exang_val = int(payload.get('exang', 0))
+                if exang_val not in [0, 1]:
+                    raise ValueError(f"ExerciseAngina code must be 0-1, got {exang_val}")
+                
+                slope_val = int(payload.get('slope', 0))
+                if slope_val not in [0, 1, 2]:
+                    raise ValueError(f"ST_Slope code must be 0-2, got {slope_val}")
+                
+                logger.info("✓ Clinical heart data validation passed")
+            
+            # Create mapped payload
+            mapped_payload = {}
+            for old_key, new_key in field_mapping.items():
+                if old_key in payload:
+                    mapped_payload[new_key] = payload[old_key]
+            
+            # Add age and gender
+            mapped_payload['Age'] = age
+            
+            # Map sex from numeric code to categorical value
+            sex_code = int(payload.get('sex', gender_val))
+            mapped_payload['Sex'] = sex_mapping.get(sex_code, 'M')
+            
+            # Map categorical fields from numeric codes to categorical values
+            if 'cp' in payload:
+                cp_code = int(payload['cp'])
+                mapped_payload['ChestPainType'] = cp_mapping.get(cp_code, 'ASY')
+            if 'restecg' in payload:
+                restecg_code = int(payload['restecg'])
+                mapped_payload['RestingECG'] = restecg_mapping.get(restecg_code, 'Normal')
+            if 'exang' in payload:
+                exang_code = int(payload['exang'])
+                mapped_payload['ExerciseAngina'] = exang_mapping.get(exang_code, 'N')
+            if 'slope' in payload:
+                slope_code = int(payload['slope'])
+                mapped_payload['ST_Slope'] = slope_mapping.get(slope_code, 'Flat')
+            
+            # ========== TASK 3.3: Proper one-hot encoding ==========
+            # Tabular prediction with proper one-hot encoding
             keys_h = MODELS['heart']['features']
             input_h = {}
             for k in keys_h:
-                if k.lower() == 'age':
+                if k == 'Age':
                     input_h[k] = age
-                elif k.lower() == 'sex':
-                    input_h[k] = gender_val
+                elif k.startswith('Sex_'):
+                    # One-hot encoding for Sex
+                    sex_value = mapped_payload.get('Sex', 'M')
+                    input_h[k] = 1 if k == f'Sex_{sex_value}' else 0
+                elif k.startswith('ChestPainType_'):
+                    # One-hot encoding for ChestPainType
+                    cp_value = mapped_payload.get('ChestPainType', 'ASY')
+                    input_h[k] = 1 if k == f'ChestPainType_{cp_value}' else 0
+                elif k.startswith('RestingECG_'):
+                    # One-hot encoding for RestingECG
+                    ecg_value = mapped_payload.get('RestingECG', 'Normal')
+                    input_h[k] = 1 if k == f'RestingECG_{ecg_value}' else 0
+                elif k.startswith('ExerciseAngina_'):
+                    # One-hot encoding for ExerciseAngina
+                    exang_value = mapped_payload.get('ExerciseAngina', 'N')
+                    input_h[k] = 1 if k == f'ExerciseAngina_{exang_value}' else 0
+                elif k.startswith('ST_Slope_'):
+                    # One-hot encoding for ST_Slope
+                    slope_value = mapped_payload.get('ST_Slope', 'Flat')
+                    input_h[k] = 1 if k == f'ST_Slope_{slope_value}' else 0
                 else:
-                    input_h[k] = float(payload.get(k, np.nan))
+                    # Numeric fields
+                    input_h[k] = float(mapped_payload.get(k, 0))
             
             df_h = pd.DataFrame([input_h])
             X_h = MODELS['heart']['scaler'].transform(df_h)
             prob_h = MODELS['heart']['model'].predict_proba(X_h)[0][1] * 100
             results['heart'] = round(prob_h, 2)
             logger.info(f"✓ Heart (tabular): {prob_h:.2f}%")
+            
+            # ========== Generate SHAP explanations for heart prediction ==========
+            try:
+                import shap
+                
+                logger.info("Generating SHAP explanations for heart prediction...")
+                
+                # Create SHAP explainer for the heart model
+                explainer = shap.TreeExplainer(MODELS['heart']['model'])
+                
+                # Calculate SHAP values for this prediction
+                shap_values = explainer.shap_values(X_h)
+                
+                # Get SHAP values for positive class (heart disease)
+                if isinstance(shap_values, list):
+                    # Binary classification - get class 1 (disease)
+                    shap_values_positive = shap_values[1]
+                else:
+                    # Single output
+                    shap_values_positive = shap_values
+                
+                # Handle 2D array (batch dimension)
+                if len(shap_values_positive.shape) > 1:
+                    shap_values_positive = shap_values_positive[0]  # Get first sample
+                
+                # Get base value (expected value)
+                base_value = explainer.expected_value
+                if isinstance(base_value, (list, np.ndarray)):
+                    base_value = base_value[1] if len(base_value) > 1 else base_value[0]
+                
+                # Create feature importance dictionary
+                feature_names = keys_h
+                feature_values = [input_h[k] for k in feature_names]
+                
+                # Sort features by absolute SHAP value (importance)
+                feature_importance = []
+                for i, feature_name in enumerate(feature_names):
+                    # Convert to scalar properly
+                    feat_val = feature_values[i]
+                    if isinstance(feat_val, np.ndarray):
+                        feat_val = feat_val.item() if feat_val.size == 1 else float(feat_val[0])
+                    else:
+                        feat_val = float(feat_val)
+                    
+                    shap_val = shap_values_positive[i]
+                    if isinstance(shap_val, np.ndarray):
+                        shap_val = shap_val.item() if shap_val.size == 1 else float(shap_val[0])
+                    else:
+                        shap_val = float(shap_val)
+                    
+                    feature_importance.append({
+                        'feature': feature_name,
+                        'value': feat_val,
+                        'shap_value': shap_val,
+                        'abs_shap_value': abs(shap_val)
+                    })
+                
+                # Sort by absolute SHAP value (most important first)
+                feature_importance.sort(key=lambda x: x['abs_shap_value'], reverse=True)
+                
+                # Get top 10 most important features
+                top_features = feature_importance[:10]
+                
+                # Create human-readable explanations
+                shap_explanations = {
+                    'base_value': float(base_value),
+                    'prediction': float(prob_h / 100),  # Convert back to 0-1 range
+                    'top_features': []
+                }
+                
+                # Map feature names to Vietnamese descriptions
+                feature_descriptions = {
+                    'Age': 'Tuổi',
+                    'RestingBP': 'Huyết áp tâm thu',
+                    'Cholesterol': 'Cholesterol',
+                    'FastingBS': 'Đường huyết lúc đói',
+                    'MaxHR': 'Nhịp tim tối đa',
+                    'Oldpeak': 'ST depression',
+                    'Sex_M': 'Giới tính Nam',
+                    'ChestPainType_ATA': 'Đau ngực không điển hình',
+                    'ChestPainType_NAP': 'Đau ngực không đau thắt',
+                    'ChestPainType_TA': 'Đau ngực điển hình',
+                    'RestingECG_Normal': 'ECG nghỉ bình thường',
+                    'RestingECG_ST': 'ECG nghỉ bất thường ST-T',
+                    'ExerciseAngina_Y': 'Đau thắt ngực khi vận động',
+                    'ST_Slope_Flat': 'Độ dốc ST phẳng',
+                    'ST_Slope_Up': 'Độ dốc ST lên'
+                }
+                
+                for feat in top_features:
+                    feature_name = feat['feature']
+                    feature_value = feat['value']
+                    shap_value = feat['shap_value']
+                    
+                    # Get Vietnamese description
+                    feature_desc = feature_descriptions.get(feature_name, feature_name)
+                    
+                    # Determine impact direction
+                    if shap_value > 0:
+                        impact = 'tăng'
+                        impact_en = 'increases'
+                    else:
+                        impact = 'giảm'
+                        impact_en = 'decreases'
+                    
+                    # Format value display
+                    if feature_name.startswith(('Sex_', 'ChestPainType_', 'RestingECG_', 'ExerciseAngina_', 'ST_Slope_')):
+                        # Binary feature
+                        value_display = 'Có' if feature_value == 1 else 'Không'
+                        value_display_en = 'Yes' if feature_value == 1 else 'No'
+                    else:
+                        # Numeric feature
+                        value_display = f'{feature_value:.1f}'
+                        value_display_en = f'{feature_value:.1f}'
+                    
+                    shap_explanations['top_features'].append({
+                        'feature': feature_name,
+                        'feature_vi': feature_desc,
+                        'value': feature_value,
+                        'value_display': value_display,
+                        'value_display_en': value_display_en,
+                        'shap_value': shap_value,
+                        'impact': impact,
+                        'impact_en': impact_en,
+                        'explanation_vi': f'{feature_desc} ({value_display}) {impact} nguy cơ {abs(shap_value)*100:.1f}%',
+                        'explanation_en': f'{feature_name} ({value_display_en}) {impact_en} risk by {abs(shap_value)*100:.1f}%'
+                    })
+                
+                # Add SHAP explanations to response
+                explanations['heart_shap'] = shap_explanations
+                logger.info(f"✓ Generated SHAP explanations with {len(top_features)} top features")
+                
+            except ImportError:
+                logger.warning("SHAP library not available, skipping SHAP explanations")
+            except Exception as e:
+                logger.warning(f"Could not generate SHAP explanations: {str(e)}")
             
             # ECG prediction (if ECG data available)
             ecg_results = None
@@ -959,6 +1255,8 @@ def predict(payload):
         logger.error(f"Error generating treatment recommendations: {str(e)}")
         treatment_recommendations = {}
         personalized_summary = ""
+        # Don't fail the entire prediction if treatment recommendations fail
+        logger.info("Continuing with prediction results despite treatment recommendation error")
     
     # Return results with optional partial errors
     response = {

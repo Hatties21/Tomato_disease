@@ -1,6 +1,0 @@
-artifact_location: file:///C:/Do_An_Tot_Nghiep/runs/mlflow/293395702369279238
-creation_time: 1772350051762
-experiment_id: '293395702369279238'
-last_update_time: 1772350051762
-lifecycle_stage: active
-name: ml_service\train_model\yolo_training\train_20260301_142726

@@ -1,0 +1,185 @@
+# Prometheus Alert Rules for Cardiac Risk Assessment System
+# Validates: Requirements 18.5
+#
+# Alerts:
+# - HighErrorRate: Error rate > 0.1 for 5 minutes
+# - SlowInference: p95 latency > 2 seconds for 10 minutes
+# - LowModelAUC: AUC < 0.85 for 1 hour
+# - LowDiskSpace: Disk space < 1GB
+# - HighMemoryUsage: Memory usage > 90%
+# - MLServiceDown: ML service unavailable
+
+groups:
+  - name: cardiac_risk_alerts
+    interval: 30s
+    rules:
+      # High Error Rate Alert
+      - alert: HighErrorRate
+        expr: rate(prediction_errors_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: critical
+          component: ml_service
+        annotations:
+          summary: "High prediction error rate detected"
+          description: "Error rate is {{ $value | humanize }} errors/sec (threshold: 0.1 errors/sec) for the last 5 minutes."
+          action: "Check ML service logs and investigate error types. Consider rolling back recent changes."
+
+      # Slow Inference Alert
+      - alert: SlowInference
+        expr: histogram_quantile(0.95, rate(inference_latency_seconds_bucket[5m])) > 2
+        for: 10m
+        labels:
+          severity: warning
+          component: ml_service
+        annotations:
+          summary: "Inference latency is high"
+          description: "P95 inference latency is {{ $value | humanize }}s (threshold: 2s) for the last 10 minutes."
+          action: "Check system resources (CPU, memory, GPU). Consider scaling up or optimizing models."
+
+      # Low Model AUC Alert
+      - alert: LowModelAUC
+        expr: model_auc < 0.85
+        for: 1h
+        labels:
+          severity: critical
+          component: ml_model
+        annotations:
+          summary: "Model AUC dropped below threshold"
+          description: "Model {{ $labels.model_name }} AUC is {{ $value | humanize }} (threshold: 0.85) for the last hour."
+          action: "Model performance degraded. Consider retraining with recent data or investigating data distribution shift."
+
+      # Low Disk Space Alert
+      - alert: LowDiskSpace
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / 1024 / 1024 / 1024 < 1
+        for: 5m
+        labels:
+          severity: warning
+          component: infrastructure
+        annotations:
+          summary: "Low disk space"
+          description: "Available disk space is {{ $value | humanize }}GB (threshold: 1GB)."
+          action: "Clean up old logs, temporary files, or increase disk capacity."
+
+      # High Memory Usage Alert
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+          component: infrastructure
+        annotations:
+          summary: "High memory usage"
+          description: "Memory usage is {{ $value | humanize }}% (threshold: 90%)."
+          action: "Check for memory leaks or consider increasing memory capacity."
+
+      # ML Service Down Alert
+      - alert: MLServiceDown
+        expr: up{job="ml_service"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: ml_service
+        annotations:
+          summary: "ML service is down"
+          description: "ML service has been unavailable for the last 2 minutes."
+          action: "Check ML service status and logs. Restart service if necessary."
+
+      # High Active Requests Alert
+      - alert: HighActiveRequests
+        expr: active_requests > 100
+        for: 5m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "High number of active requests"
+          description: "Active requests count is {{ $value }} (threshold: 100) for the last 5 minutes."
+          action: "System may be overloaded. Consider scaling horizontally or investigating slow requests."
+
+      # Branch Inference Slow Alert
+      - alert: BranchInferenceSlow
+        expr: histogram_quantile(0.95, rate(branch_inference_latency_seconds_bucket[5m])) > 1
+        for: 10m
+        labels:
+          severity: warning
+          component: ml_model
+        annotations:
+          summary: "Branch inference is slow"
+          description: "Branch {{ $labels.branch_name }} P95 latency is {{ $value | humanize }}s (threshold: 1s)."
+          action: "Check branch model performance. Consider optimizing or using GPU acceleration."
+
+      # API Request Rate Spike Alert
+      - alert: APIRequestRateSpike
+        expr: rate(api_requests_total[5m]) > 100
+        for: 5m
+        labels:
+          severity: info
+          component: api
+        annotations:
+          summary: "API request rate spike detected"
+          description: "API request rate is {{ $value | humanize }} req/sec (threshold: 100 req/sec)."
+          action: "Monitor system resources. This may be normal traffic or potential DDoS."
+
+      # Prediction Success Rate Low Alert
+      - alert: PredictionSuccessRateLow
+        expr: |
+          (
+            rate(prediction_requests_total[5m]) - rate(prediction_errors_total[5m])
+          ) / rate(prediction_requests_total[5m]) < 0.95
+        for: 10m
+        labels:
+          severity: warning
+          component: ml_service
+        annotations:
+          summary: "Prediction success rate is low"
+          description: "Prediction success rate is {{ $value | humanizePercentage }} (threshold: 95%)."
+          action: "Investigate error types and causes. Check input validation and model health."
+
+      # Model Loading Failure Alert
+      - alert: ModelLoadingFailure
+        expr: increase(model_loading_failures_total[10m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          component: ml_model
+        annotations:
+          summary: "Model loading failed"
+          description: "Model {{ $labels.model_name }} failed to load."
+          action: "Check model files exist and are not corrupted. Verify model paths in configuration."
+
+      # Data Distribution Shift Alert
+      - alert: DataDistributionShift
+        expr: data_distribution_shift_detected == 1
+        for: 5m
+        labels:
+          severity: warning
+          component: ml_model
+        annotations:
+          summary: "Data distribution shift detected"
+          description: "Input data distribution has shifted significantly from training data."
+          action: "Investigate data quality. Consider retraining models with recent data."
+
+      # High CPU Usage Alert
+      - alert: HighCPUUsage
+        expr: rate(process_cpu_seconds_total[5m]) * 100 > 80
+        for: 10m
+        labels:
+          severity: warning
+          component: infrastructure
+        annotations:
+          summary: "High CPU usage"
+          description: "CPU usage is {{ $value | humanize }}% (threshold: 80%)."
+          action: "Check for CPU-intensive operations. Consider scaling or optimizing code."
+
+      # Inference Timeout Alert
+      - alert: InferenceTimeout
+        expr: increase(inference_timeout_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          component: ml_service
+        annotations:
+          summary: "Inference timeouts detected"
+          description: "{{ $value }} inference requests timed out in the last 5 minutes."
+          action: "Check model performance and system resources. Increase timeout or optimize models."

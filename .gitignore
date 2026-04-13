@@ -6,9 +6,8 @@ node_modules/
 venv/
 .venv_ocr/
 
-# Data folder (ignore data but allow .dvc files)
+# Data folder
 data/*
-!data/*.dvc
 !data/.gitignore
 
 # Environment variables
@@ -18,7 +17,7 @@ frontend/.env
 
 # Logs
 *.log
-logs/
+logs/*.log
 
 # OS files
 .DS_Store
@@ -27,13 +26,22 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+*.swp
+*.swo
 
 # Python cache
 __pycache__/
 *.pyc
 *.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
 
-# Build outputs (optional)
+# Build outputs
 frontend/build/
 backend/dist/
 
@@ -41,6 +49,7 @@ backend/dist/
 tmp/
 backend/tmp/
 backend/uploads/
+ml_service/uploads/
 
 # Test files (keep structure, ignore content)
 backend/uploads/*.pdf
@@ -48,15 +57,25 @@ backend/uploads/*.png
 backend/uploads/*.jpg
 backend/tmp/*
 
-.kiro
+# Training artifacts
+runs/
+model_trained/
+validation_results/
+checkpoint_*.pth
 
-backups/models_20260121
+# Large model files
+*.zip
+yolo26_phase1_models.zip
+
+# Colab temporary files
+colab_upload/
+
+# Pytest cache
+.pytest_cache/
 
 antigravity
-
 docs
-
-data
-# Large model files
-yolo26_phase1_models.zip
-*.zip
+.kiro
+.github
+deployment
+logs

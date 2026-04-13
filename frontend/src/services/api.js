@@ -30,17 +30,17 @@ function resolveBaseURL() {
   if (envBase) return envBase;
 
   // Fallback:
-  // - Dev: localhost:5001 (backend Node đang chạy port 5001)
+  // - Dev: localhost:5000 (backend Node đang chạy port 5000)
   // - Prod: same-origin (đã reverse proxy / deploy cùng domain)
   if (typeof window !== 'undefined') {
     const { hostname, origin } = window.location;
     if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      return 'http://localhost:5001';
+      return 'http://localhost:5000';
     }
     return origin;
   }
 
-  return 'http://localhost:5001';
+  return 'http://localhost:5000';
 }
 
 /** Chuẩn hoá lỗi Axios thành Error có message, status, data */
@@ -123,9 +123,9 @@ export default api;
 /*
 Hướng dẫn nhanh (No Authentication Version):
 1) Cấu hình ENV (chọn 1):
-   - Vite: đặt VITE_API_URL="http://localhost:5001" trong .env.local
-   - CRA:  đặt REACT_APP_API_URL="http://localhost:5001"
-   - Next: đặt NEXT_PUBLIC_API_URL="http://localhost:5001"
+   - Vite: đặt VITE_API_URL="http://localhost:5000" trong .env.local
+   - CRA:  đặt REACT_APP_API_URL="http://localhost:5000"
+   - Next: đặt NEXT_PUBLIC_API_URL="http://localhost:5000"
    - Hoặc set window.__API_BASE_URL__ trong index.html khi cần override runtime.
 
 2) Dùng trong component:

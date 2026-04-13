@@ -4,9 +4,9 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Header from './components/Header';
 import Dashboard from './pages/Dashboard';
 import Result from './pages/Result';
-import History from './pages/History';
 import Records from './pages/Records';
 import XrayTest from './pages/XrayTest';
+import CardiacRiskAssessment from './pages/CardiacRiskAssessment';
 import './styles/modern-theme.css';
 
 function App() {
@@ -19,9 +19,9 @@ function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/result" element={<Result />} />
-          <Route path="/history" element={<History />} />
           <Route path="/records" element={<Records />} />
           <Route path="/xray-test" element={<XrayTest />} />
+          <Route path="/cardiac-risk" element={<CardiacRiskAssessment />} />
         </Routes>
       </Router>
     </div>
