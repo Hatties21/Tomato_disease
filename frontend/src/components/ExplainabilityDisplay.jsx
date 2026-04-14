@@ -59,7 +59,25 @@ const ExplainabilityDisplay = ({ results }) => {
             {activeTab === 'overview' && (
               <div className="overview-tab">
                 <h3>Các yếu tố đóng góp chính</h3>
-                {results.explanations.heart_shap ? (
+                {results.explanations.ecg_shap ? (
+                  <div className="contributors-list">
+                    {results.explanations.ecg_shap.top_features.slice(0, 5).map((feature, idx) => (
+                      <div key={idx} className="contributor-item">
+                        <span className="contributor-rank">#{idx + 1}</span>
+                        <span className="contributor-name">{feature.feature_vi}</span>
+                        <div className="contributor-bar">
+                          <div 
+                            className={`contributor-fill ${feature.shap_value > 0 ? 'positive' : 'negative'}`}
+                            style={{ width: `${Math.abs(feature.shap_value) * 100}%` }}
+                          />
+                        </div>
+                        <span className={`contributor-value ${feature.shap_value > 0 ? 'positive' : 'negative'}`}>
+                          {feature.shap_value > 0 ? '↑' : '↓'} {(Math.abs(feature.shap_value) * 100).toFixed(1)}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : results.explanations.heart_shap ? (
                   <div className="contributors-list">
                     {results.explanations.heart_shap.top_features.slice(0, 5).map((feature, idx) => (
                       <div key={idx} className="contributor-item">
@@ -98,11 +116,48 @@ const ExplainabilityDisplay = ({ results }) => {
 
             {activeTab === 'shap' && (
               <div className="shap-tab">
-                <h3>SHAP Values - Đóng góp của các yếu tố lâm sàng</h3>
-                {results.explanations.heart_shap ? (
+                <h3>SHAP Values - Đóng góp của các yếu tố</h3>
+                {results.explanations.ecg_shap ? (
                   <div className="shap-visualization">
                     <div className="shap-features">
-                      <h4>Top {results.explanations.heart_shap.top_features.length} yếu tố quan trọng nhất</h4>
+                      <h4>Top {results.explanations.ecg_shap.top_features.length} yếu tố ECG quan trọng nhất</h4>
+                      <div className="shap-features-list">
+                        {results.explanations.ecg_shap.top_features.map((feature, idx) => (
+                          <div key={idx} className="shap-feature-item">
+                            <div className="feature-header">
+                              <span className="feature-rank">#{idx + 1}</span>
+                              <span className="feature-name">{feature.feature_vi}</span>
+                              <span className={`feature-impact ${feature.shap_value > 0 ? 'positive' : 'negative'}`}>
+                                {feature.impact === 'tăng' ? '↑' : '↓'} {(Math.abs(feature.shap_value) * 100).toFixed(1)}%
+                              </span>
+                            </div>
+                            <div className="feature-details">
+                              <span className="feature-value">Giá trị: {feature.value_display}</span>
+                              <div className="feature-bar">
+                                <div 
+                                  className={`feature-bar-fill ${feature.shap_value > 0 ? 'positive' : 'negative'}`}
+                                  style={{ width: `${Math.abs(feature.shap_value) * 100}%` }}
+                                />
+                              </div>
+                            </div>
+                            <p className="feature-explanation">{feature.explanation_vi}</p>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="shap-summary">
+                        <p><strong>Giá trị cơ sở (Base value):</strong> {(results.explanations.ecg_shap.base_value * 100).toFixed(1)}%</p>
+                        <p><strong>Dự đoán cuối cùng:</strong> {(results.explanations.ecg_shap.prediction * 100).toFixed(1)}%</p>
+                        <p className="shap-note">
+                          💡 SHAP values cho biết mỗi yếu tố ECG đóng góp bao nhiêu vào dự đoán cuối cùng. 
+                          Giá trị dương (↑) tăng nguy cơ, giá trị âm (↓) giảm nguy cơ.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : results.explanations.heart_shap ? (
+                  <div className="shap-visualization">
+                    <div className="shap-features">
+                      <h4>Top {results.explanations.heart_shap.top_features.length} yếu tố lâm sàng quan trọng nhất</h4>
                       <div className="shap-features-list">
                         {results.explanations.heart_shap.top_features.map((feature, idx) => (
                           <div key={idx} className="shap-feature-item">
@@ -137,7 +192,7 @@ const ExplainabilityDisplay = ({ results }) => {
                     </div>
                   </div>
                 ) : (
-                  <p>Không có dữ liệu SHAP (cần dữ liệu lâm sàng)</p>
+                  <p>Không có dữ liệu SHAP (cần dữ liệu lâm sàng hoặc ECG)</p>
                 )}
               </div>
             )}
@@ -213,18 +268,70 @@ const ExplainabilityDisplay = ({ results }) => {
             {activeTab === 'attention' && (
               <div className="attention-tab">
                 <h3>ECG Attention - Phân đoạn quan trọng</h3>
-                {results.explanations.ecg_attention_path ? (
+                {results.explanations.ecg_plots ? (
                   <div className="attention-visualization">
-                    <img 
-                      src={results.explanations.ecg_attention_path} 
-                      alt="ECG Attention Visualization"
-                      className="attention-image"
-                    />
-                    {results.explanations.lead_importance && (
+                    <div className="ecg-plots">
+                      {/* Main 12-lead plot */}
+                      {results.explanations.ecg_plots.main_plot && (
+                        <div className="ecg-plot-section">
+                          <h4>📊 Điện Tâm Đồ 12 Chuyển Đạo</h4>
+                          <img 
+                            key={results.explanations.ecg_plots.timestamp}
+                            src={`http://localhost:5000${results.explanations.ecg_plots.main_plot}`}
+                            alt="12-Lead ECG"
+                            className="ecg-plot-image"
+                            onError={(e) => {
+                              console.error('Failed to load ECG plot:', e.target.src);
+                              e.target.style.display = 'none';
+                              e.target.nextSibling.style.display = 'block';
+                            }}
+                            onLoad={() => console.log('ECG plot loaded successfully')}
+                          />
+                          <p style={{display: 'none', color: '#666', fontStyle: 'italic'}}>
+                            Không thể tải biểu đồ ECG từ server
+                          </p>
+                        </div>
+                      )}
+                      
+                      {/* Lead II detail plot */}
+                      {results.explanations.ecg_plots.lead_ii_plot && (
+                        <div className="ecg-plot-section">
+                          <h4>🔍 Chuyển Đạo II Chi Tiết (với vùng bất thường)</h4>
+                          <img 
+                            key={results.explanations.ecg_plots.timestamp + '_lead2'}
+                            src={`http://localhost:5000${results.explanations.ecg_plots.lead_ii_plot}`}
+                            alt="Lead II Detail"
+                            className="ecg-plot-image"
+                            onError={(e) => {
+                              console.error('Failed to load Lead II plot:', e.target.src);
+                              e.target.style.display = 'none';
+                              e.target.nextSibling.style.display = 'block';
+                            }}
+                            onLoad={() => console.log('Lead II plot loaded successfully')}
+                          />
+                          <p style={{display: 'none', color: '#666', fontStyle: 'italic'}}>
+                            Không thể tải biểu đồ ECG từ server
+                          </p>
+                          <div className="ecg-plot-info">
+                            <p className="info-note">
+                              💡 Vùng được tô màu hiển thị các phân đoạn bất thường mà mô hình AI phát hiện:
+                            </p>
+                            <ul className="abnormality-legend">
+                              <li><span className="legend-color" style={{backgroundColor: '#ff4444'}}></span> Đỏ: Bất thường nghiêm trọng (nhịp tim nhanh, lệch ST)</li>
+                              <li><span className="legend-color" style={{backgroundColor: '#ffaa00'}}></span> Cam: Cảnh báo (nhịp tim chậm, nhịp không đều)</li>
+                              <li><span className="legend-color" style={{backgroundColor: '#44ff44'}}></span> Xanh: Bình thường</li>
+                            </ul>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Lead importance from ecg_attention */}
+                    {results.explanations.ecg_attention && results.explanations.ecg_attention.lead_importance && (
                       <div className="lead-importance">
                         <h4>Độ quan trọng của các chuyển đạo</h4>
                         <div className="lead-bars">
-                          {Object.entries(results.explanations.lead_importance)
+                          {Object.entries(results.explanations.ecg_attention.lead_importance)
                             .sort((a, b) => b[1] - a[1])
                             .map(([lead, importance]) => (
                               <div key={lead} className="lead-bar-item">
@@ -242,8 +349,21 @@ const ExplainabilityDisplay = ({ results }) => {
                       </div>
                     )}
                   </div>
+                ) : results.explanations.ecg_attention_path ? (
+                  <div className="attention-visualization">
+                    <img 
+                      src={results.explanations.ecg_attention_path} 
+                      alt="ECG Attention Visualization"
+                      className="attention-image"
+                    />
+                  </div>
                 ) : (
-                  <p>Không có dữ liệu Attention (cần tín hiệu ECG)</p>
+                  <div className="no-data-message">
+                    <p>Không có dữ liệu ECG (cần tín hiệu ECG)</p>
+                    <p className="hint">
+                      💡 Upload file ECG để xem biểu đồ điện tâm đồ với các vùng bất thường được đánh dấu
+                    </p>
+                  </div>
                 )}
               </div>
             )}

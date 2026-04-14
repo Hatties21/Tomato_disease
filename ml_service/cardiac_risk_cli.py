@@ -175,6 +175,49 @@ def main():
             parallel=True
         )
         
+        # Generate explanations
+        explanations = {}
+        
+        # ECG explanations (if ECG was provided)
+        if ecg_input is not None:
+            try:
+                from ecg_feature_extraction import extract_ecg_features
+                from ecg_explainability import generate_ecg_shap_explanations, generate_ecg_attention_visualization
+                from ecg_visualization import generate_ecg_plot_with_highlights
+                
+                # Extract ECG features
+                print("DEBUG: Extracting ECG features...", file=sys.stderr)
+                ecg_features = extract_ecg_features(ecg_input.signal, sampling_rate=100)
+                print(f"DEBUG: Extracted {len(ecg_features)} features", file=sys.stderr)
+                
+                # Generate SHAP-like explanations
+                print("DEBUG: Generating SHAP explanations...", file=sys.stderr)
+                ecg_shap = generate_ecg_shap_explanations(ecg_features, result.risk_score)
+                if ecg_shap:
+                    explanations['ecg_shap'] = ecg_shap
+                    print("DEBUG: SHAP explanations generated", file=sys.stderr)
+                
+                # Generate attention visualization data
+                print("DEBUG: Generating attention visualization...", file=sys.stderr)
+                ecg_attention = generate_ecg_attention_visualization(ecg_input.signal, ecg_features)
+                if ecg_attention:
+                    explanations['ecg_attention'] = ecg_attention
+                    print("DEBUG: Attention visualization generated", file=sys.stderr)
+                
+                # Generate ECG plots with abnormality highlights
+                print("DEBUG: Generating ECG plots...", file=sys.stderr)
+                ecg_plots = generate_ecg_plot_with_highlights(ecg_input.signal, ecg_features)
+                if ecg_plots:
+                    explanations['ecg_plots'] = ecg_plots
+                    print(f"DEBUG: ECG plots generated: {ecg_plots}", file=sys.stderr)
+                else:
+                    print("DEBUG: ECG plots generation returned None", file=sys.stderr)
+                
+            except Exception as e:
+                import traceback
+                print(f"ERROR: Could not generate ECG explanations: {str(e)}", file=sys.stderr)
+                print(traceback.format_exc(), file=sys.stderr)
+        
         # Format output
         output = {
             'risk_score': result.risk_score,
@@ -182,7 +225,8 @@ def main():
             'confidence_interval': result.confidence_interval,
             'modalities_used': result.modalities_used,
             'branch_scores': result.branch_scores,
-            'fusion_method': result.fusion_method
+            'fusion_method': result.fusion_method,
+            'explanations': explanations
         }
         
         # Output JSON to stdout

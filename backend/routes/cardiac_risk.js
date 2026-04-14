@@ -130,33 +130,38 @@ router.post('/predict', upload.fields([
       });
     }
     
-    // Validate clinical data if provided
+    // Validate clinical data if provided (only if user wants full clinical prediction)
     if (hasClinical) {
       const requiredFields = ['age', 'sex', 'cp', 'trestbps', 'chol', 'fbs', 
                              'restecg', 'thalach', 'exang', 'oldpeak', 
                              'slope', 'ca', 'thal'];
-      const missingFields = requiredFields.filter(field => !(field in clinicalData));
+      const filledFields = requiredFields.filter(field => field in clinicalData && clinicalData[field] !== '');
       
-      if (missingFields.length > 0) {
-        return res.status(400).json({
-          success: false,
-          error: `Missing required clinical data fields: ${missingFields.join(', ')}`
-        });
-      }
+      // Only validate if user started filling clinical data
+      if (filledFields.length > 0) {
+        const missingFields = requiredFields.filter(field => !(field in clinicalData) || clinicalData[field] === '');
+        
+        if (missingFields.length > 0) {
+          return res.status(400).json({
+            success: false,
+            error: `Missing required clinical data fields: ${missingFields.join(', ')}`
+          });
+        }
       
-      // Validate ranges
-      if (clinicalData.age < 30 || clinicalData.age > 100) {
+      // Validate ranges (only if fields are filled)
+      if (clinicalData.age && (clinicalData.age < 30 || clinicalData.age > 100)) {
         return res.status(400).json({
           success: false,
           error: 'Age must be between 30 and 100'
         });
       }
       
-      if (clinicalData.trestbps < 90 || clinicalData.trestbps > 200) {
+      if (clinicalData.trestbps && (clinicalData.trestbps < 90 || clinicalData.trestbps > 200)) {
         return res.status(400).json({
           success: false,
           error: 'Resting blood pressure must be between 90 and 200'
         });
+      }
       }
     }
     
@@ -235,14 +240,23 @@ function callPythonMLService(inputData) {
     
     // Handle process completion
     python.on('close', (code) => {
+      // Always log stderr for debugging
+      if (stderr) {
+        console.log('Python stderr:', stderr);
+      }
+      
       if (code !== 0) {
-        console.error('Python stderr:', stderr);
+        console.error('Python process failed with code:', code);
         reject(new Error(`Python process exited with code ${code}: ${stderr}`));
         return;
       }
       
       try {
-        const result = JSON.parse(stdout);
+        // Extract only the last line (JSON output) from stdout
+        // Python may print log messages before the JSON
+        const lines = stdout.trim().split('\n');
+        const jsonLine = lines[lines.length - 1];
+        const result = JSON.parse(jsonLine);
         resolve(result);
       } catch (e) {
         console.error('Failed to parse Python output:', stdout);

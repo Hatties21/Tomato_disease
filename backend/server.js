@@ -31,6 +31,10 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 // File upload middleware
 const upload = multer({ storage: multer.memoryStorage() });
 
+// ========== Register Routes ==========
+const cardiacRiskRouter = require('./routes/cardiac_risk');
+app.use('/api/cardiac-risk', cardiacRiskRouter);
+
 // ========== Health Check ==========
 app.get('/health', (req, res) => {
   res.json({ 
@@ -341,149 +345,7 @@ app.post('/api/xray/detect', upload.single('image'), async (req, res) => {
   }
 });
 
-/**
- * Cardiac Risk Assessment Endpoint
- * POST /api/cardiac-risk/predict
- * 
- * Features:
- * - Multi-modal input (X-ray, ECG, clinical data)
- * - Risk score (0-100%)
- * - Risk category (Low/Medium/High/Critical)
- * - Explainability (SHAP, Grad-CAM, Attention)
- */
-app.post('/api/cardiac-risk/predict', upload.fields([
-  { name: 'xray_image', maxCount: 1 },
-  { name: 'ecg_signal', maxCount: 1 }
-]), async (req, res) => {
-  const startTime = Date.now();
-  
-  try {
-    console.log('→ Cardiac risk assessment request received');
-    
-    // Parse clinical data
-    const clinicalData = req.body.clinical_data ? JSON.parse(req.body.clinical_data) : null;
-    const options = req.body.options ? JSON.parse(req.body.options) : {};
-    
-    // Validate at least one modality
-    if (!req.files?.xray_image && !req.files?.ecg_signal && !clinicalData) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          code: 'MISSING_MODALITY',
-          message: 'At least one modality is required',
-          details: 'Please provide X-ray image, ECG signal, or clinical data',
-          timestamp: new Date().toISOString()
-        }
-      });
-    }
-    
-    // Handle file uploads
-    let savedXrayPath = null;
-    let savedEcgPath = null;
-    
-    if (req.files?.xray_image) {
-      const uploadsDir = path.join(__dirname, 'uploads', 'xrays');
-      if (!fs.existsSync(uploadsDir)) {
-        fs.mkdirSync(uploadsDir, { recursive: true });
-      }
-      const xrayFile = req.files.xray_image[0];
-      savedXrayPath = path.join(uploadsDir, `${Date.now()}_${xrayFile.originalname}`);
-      fs.writeFileSync(savedXrayPath, xrayFile.buffer);
-      console.log('✓ X-ray image saved:', savedXrayPath);
-    }
-    
-    if (req.files?.ecg_signal) {
-      const uploadsDir = path.join(__dirname, 'uploads', 'ecg');
-      if (!fs.existsSync(uploadsDir)) {
-        fs.mkdirSync(uploadsDir, { recursive: true });
-      }
-      const ecgFile = req.files.ecg_signal[0];
-      savedEcgPath = path.join(uploadsDir, `${Date.now()}_${ecgFile.originalname}`);
-      fs.writeFileSync(savedEcgPath, ecgFile.buffer);
-      console.log('✓ ECG signal saved:', savedEcgPath);
-    }
-    
-    // Build payload for ML service
-    const payload = {
-      mode: 'cardiac_risk',
-      xray_path: savedXrayPath,
-      ecg_path: savedEcgPath,
-      clinical_data: clinicalData,
-      options: options
-    };
-    
-    console.log('→ Calling ML service for cardiac risk assessment...');
-    
-    // Call ML service
-    let result;
-    try {
-      result = await runPredict(payload);
-      console.log('✓ ML service returned cardiac risk results');
-    } catch (mlError) {
-      console.error('❌ ML Service error:', mlError);
-      return res.status(500).json({
-        success: false,
-        error: {
-          code: 'INFERENCE_FAILED',
-          message: 'Cardiac risk assessment failed',
-          details: mlError.message,
-          timestamp: new Date().toISOString()
-        }
-      });
-    }
-    
-    // Handle ML service errors
-    if (result.error) {
-      console.error('❌ ML service returned error:', result.error);
-      return res.status(500).json({
-        success: false,
-        error: {
-          code: 'INFERENCE_FAILED',
-          message: result.error,
-          details: result.details || '',
-          timestamp: new Date().toISOString()
-        }
-      });
-    }
-    
-    // Return successful response
-    // predict.py returns: {probabilities, explanations, treatment_recommendations, personalized_summary}
-    // We need to extract cardiac risk from probabilities.heart
-    const heartRisk = result.probabilities?.heart || 0;
-    const riskCategory = heartRisk > 70 ? 'high' : heartRisk > 40 ? 'medium' : 'low';
-    
-    res.json({
-      success: true,
-      timestamp: new Date().toISOString(),
-      risk_score: heartRisk,
-      risk_category: riskCategory,
-      confidence_interval: null,
-      modalities_used: savedXrayPath ? ['xray'] : [],
-      probabilities: result.probabilities || {},
-      explanations: result.explanations || {},
-      treatment_recommendations: result.treatment_recommendations || {},
-      personalized_summary: result.personalized_summary || '',
-      explainability: result.explanations || {},
-      performance: {
-        total_time_ms: Date.now() - startTime,
-        inference_time_ms: result.inference_time_ms || 0
-      },
-      ai_suggestion: generateAISuggestion(result)
-    });
-    
-  } catch (err) {
-    console.error('❌ Error /api/cardiac-risk/predict:', err);
-    res.status(500).json({
-      success: false,
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'Internal server error during cardiac risk assessment',
-        details: err.message,
-        timestamp: new Date().toISOString()
-      }
-    });
-  }
-});
+// NOTE: /api/cardiac-risk/predict is now handled by routes/cardiac_risk.js
 
 /**
  * Basic Diagnosis Endpoint (Legacy compatibility)

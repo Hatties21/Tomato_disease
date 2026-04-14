@@ -50,46 +50,64 @@ const CardiacRiskAssessment = () => {
       return;
     }
 
-    // Validate clinical data if provided
+    // If only ECG is provided, check for basic info (age, sex)
+    if (hasEcg && !hasClinical) {
+      // ECG only mode - no validation needed
+      // Will use default values in backend
+    }
+
+    // Validate clinical data if provided (full clinical data)
     if (hasClinical) {
-      // Check required fields
+      // Check if user wants full clinical prediction (all fields filled)
       const requiredFields = ['age', 'sex', 'cp', 'trestbps', 'chol', 'fbs', 'restecg', 'thalach', 'exang', 'oldpeak', 'slope'];
-      const missingFields = requiredFields.filter(field => !clinicalData[field] || clinicalData[field] === '');
+      const filledFields = requiredFields.filter(field => clinicalData[field] && clinicalData[field] !== '');
       
-      if (missingFields.length > 0) {
+      // If user started filling clinical data, require all fields
+      if (filledFields.length > 0 && filledFields.length < requiredFields.length) {
+        const missingFields = requiredFields.filter(field => !clinicalData[field] || clinicalData[field] === '');
         setError(`Vui lòng điền đầy đủ các trường bắt buộc: ${missingFields.join(', ')}`);
         return;
       }
       
-      // Validate field ranges
-      const age = parseInt(clinicalData.age);
-      if (age < 30 || age > 100) {
-        setError('Tuổi phải trong khoảng 30-100');
-        return;
+      // Validate field ranges (only if fields are filled)
+      if (clinicalData.age) {
+        const age = parseInt(clinicalData.age);
+        if (age < 30 || age > 100) {
+          setError('Tuổi phải trong khoảng 30-100');
+          return;
+        }
       }
       
-      const trestbps = parseInt(clinicalData.trestbps);
-      if (trestbps < 90 || trestbps > 200) {
-        setError('Huyết áp tâm thu phải trong khoảng 90-200 mmHg');
-        return;
+      if (clinicalData.trestbps) {
+        const trestbps = parseInt(clinicalData.trestbps);
+        if (trestbps < 90 || trestbps > 200) {
+          setError('Huyết áp tâm thu phải trong khoảng 90-200 mmHg');
+          return;
+        }
       }
       
-      const chol = parseInt(clinicalData.chol);
-      if (chol < 100 || chol > 600) {
-        setError('Cholesterol phải trong khoảng 100-600 mg/dl');
-        return;
+      if (clinicalData.chol) {
+        const chol = parseInt(clinicalData.chol);
+        if (chol < 100 || chol > 600) {
+          setError('Cholesterol phải trong khoảng 100-600 mg/dl');
+          return;
+        }
       }
       
-      const thalach = parseInt(clinicalData.thalach);
-      if (thalach < 60 || thalach > 220) {
-        setError('Nhịp tim tối đa phải trong khoảng 60-220 bpm');
-        return;
+      if (clinicalData.thalach) {
+        const thalach = parseInt(clinicalData.thalach);
+        if (thalach < 60 || thalach > 220) {
+          setError('Nhịp tim tối đa phải trong khoảng 60-220 bpm');
+          return;
+        }
       }
       
-      const oldpeak = parseFloat(clinicalData.oldpeak);
-      if (oldpeak < 0 || oldpeak > 6) {
-        setError('ST depression phải trong khoảng 0.0-6.0');
-        return;
+      if (clinicalData.oldpeak) {
+        const oldpeak = parseFloat(clinicalData.oldpeak);
+        if (oldpeak < 0 || oldpeak > 6) {
+          setError('ST depression phải trong khoảng 0.0-6.0');
+          return;
+        }
       }
     }
 
@@ -104,6 +122,24 @@ const CardiacRiskAssessment = () => {
     
     if (hasClinical) {
       formData.append('clinical_data', JSON.stringify(clinicalData));
+    } else if (hasEcg) {
+      // ECG only mode - provide minimal default clinical data
+      const defaultClinicalData = {
+        age: 50,  // Default age
+        sex: 1,   // Default sex (male)
+        cp: 0,
+        trestbps: 120,
+        chol: 200,
+        fbs: 0,
+        restecg: 0,
+        thalach: 150,
+        exang: 0,
+        oldpeak: 0,
+        slope: 1,
+        ca: 0,
+        thal: 0
+      };
+      formData.append('clinical_data', JSON.stringify(defaultClinicalData));
     }
 
     try {
@@ -114,7 +150,10 @@ const CardiacRiskAssessment = () => {
       });
 
       console.log('Cardiac risk prediction result:', response.data);
-      setResults(response.data);  // Backend returns data directly, not nested in .data
+      // Backend returns {success: true, data: {...}}
+      // Extract the actual data from response.data.data
+      const resultData = response.data.data || response.data;
+      setResults(resultData);
     } catch (err) {
       console.error('Error predicting cardiac risk:', err);
       
