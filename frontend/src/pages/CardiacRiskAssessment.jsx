@@ -24,6 +24,7 @@ const CardiacRiskAssessment = () => {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
   const [error, setError] = useState(null);
+  const [importSuccess, setImportSuccess] = useState(null);
 
   const handleEcgSelect = (e) => {
     const file = e.target.files[0];
@@ -37,6 +38,127 @@ const CardiacRiskAssessment = () => {
       ...prev,
       [field]: value
     }));
+  };
+
+  const handleImportPatientRecord = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    // Clear previous messages
+    setError(null);
+    setImportSuccess(null);
+
+    try {
+      const text = await file.text();
+      const lines = text.trim().split('\n');
+      
+      if (lines.length < 2) {
+        setError('File CSV không hợp lệ (cần ít nhất 2 dòng: header + data)');
+        return;
+      }
+
+      // Check if this is the new format (with CLINICAL_DATA and ECG_SIGNAL markers)
+      const isNewFormat = lines[0].startsWith('CLINICAL_DATA');
+      
+      if (isNewFormat) {
+        // New format: CLINICAL_DATA + ECG_SIGNAL in same file
+        // Line 0: CLINICAL_DATA,age,sex,cp,...
+        // Line 1: CLINICAL_DATA,63,1,3,...
+        // Line 2: ECG_SIGNAL,Lead_I,Lead_II,...
+        // Line 3+: ECG_SIGNAL,0.123,0.456,...
+        
+        // Parse clinical data (line 1)
+        const clinicalHeaders = lines[0].split(',').map(h => h.trim());
+        const clinicalValues = lines[1].split(',').map(v => v.trim());
+        
+        const patientData = {};
+        clinicalHeaders.forEach((header, index) => {
+          if (header !== 'CLINICAL_DATA') {
+            patientData[header] = clinicalValues[index];
+          }
+        });
+        
+        // Map CSV fields to clinical data
+        const importedClinicalData = {
+          age: patientData.age || '',
+          sex: patientData.sex || '',
+          cp: patientData.cp || '',
+          trestbps: patientData.trestbps || '',
+          chol: patientData.chol || '',
+          fbs: patientData.fbs || '',
+          restecg: patientData.restecg || '',
+          thalach: patientData.thalach || '',
+          exang: patientData.exang || '',
+          oldpeak: patientData.oldpeak || '',
+          slope: patientData.slope || '',
+          ca: patientData.ca || '',
+          thal: patientData.thal || ''
+        };
+        
+        setClinicalData(importedClinicalData);
+        
+        // Parse ECG data (line 3+)
+        const ecgDataLines = lines.filter(line => line.startsWith('ECG_SIGNAL,') && !line.includes('Lead_I'));
+        
+        if (ecgDataLines.length > 0) {
+          // Extract ECG signal values (remove ECG_SIGNAL prefix)
+          const ecgSignalText = ecgDataLines.map(line => {
+            const parts = line.split(',');
+            return parts.slice(1).join(','); // Remove first column (ECG_SIGNAL marker)
+          }).join('\n');
+          
+          // Create a Blob from ECG data and convert to File
+          const ecgBlob = new Blob([ecgSignalText], { type: 'text/csv' });
+          const ecgFile = new File([ecgBlob], 'imported_ecg.csv', { type: 'text/csv' });
+          
+          setEcgFile(ecgFile);
+          setImportSuccess(`✅ Đã import dữ liệu lâm sàng và ECG thành công! (${ecgDataLines.length} samples)`);
+        } else {
+          setImportSuccess('✅ Đã import dữ liệu lâm sàng thành công!');
+        }
+        
+      } else {
+        // Old format: clinical data only
+        const headers = lines[0].split(',').map(h => h.trim());
+        const values = lines[1].split(',').map(v => v.trim());
+        
+        const patientData = {};
+        headers.forEach((header, index) => {
+          patientData[header] = values[index];
+        });
+
+        const importedClinicalData = {
+          age: patientData.age || '',
+          sex: patientData.sex || '',
+          cp: patientData.cp || '',
+          trestbps: patientData.trestbps || '',
+          chol: patientData.chol || '',
+          fbs: patientData.fbs || '',
+          restecg: patientData.restecg || '',
+          thalach: patientData.thalach || '',
+          exang: patientData.exang || '',
+          oldpeak: patientData.oldpeak || '',
+          slope: patientData.slope || '',
+          ca: patientData.ca || '',
+          thal: patientData.thal || ''
+        };
+
+        setClinicalData(importedClinicalData);
+
+        if (patientData.ecg_file_path && patientData.ecg_file_path !== '') {
+          setImportSuccess(`✅ Đã import dữ liệu lâm sàng thành công! ⚠️ Vui lòng upload file ECG riêng.`);
+        } else {
+          setImportSuccess('✅ Đã import dữ liệu lâm sàng thành công!');
+        }
+      }
+
+    } catch (err) {
+      console.error('Error importing patient record:', err);
+      setError('Lỗi khi đọc file CSV. Vui lòng kiểm tra định dạng file.');
+    }
+
+    // Reset file input
+    e.target.value = '';
   };
 
   const handleSubmit = async () => {
@@ -188,6 +310,7 @@ const CardiacRiskAssessment = () => {
     });
     setResults(null);
     setError(null);
+    setImportSuccess(null);
   };
 
   return (
@@ -224,7 +347,21 @@ const CardiacRiskAssessment = () => {
 
           {/* Clinical Data Form */}
           <div className="input-card clinical-data-card">
-            <h3>🩺 Dữ Liệu Lâm Sàng (Tùy chọn)</h3>
+            <div className="clinical-data-header">
+              <h3>🩺 Dữ Liệu Lâm Sàng (Tùy chọn)</h3>
+              <div className="import-button-wrapper">
+                <input
+                  type="file"
+                  id="import-patient-record"
+                  accept=".csv"
+                  onChange={handleImportPatientRecord}
+                  style={{ display: 'none' }}
+                />
+                <label htmlFor="import-patient-record" className="btn-import">
+                  📋 Import Hồ sơ
+                </label>
+              </div>
+            </div>
             <div className="clinical-form">
               <div className="form-row">
                 <div className="form-group">
@@ -411,6 +548,12 @@ const CardiacRiskAssessment = () => {
           {error && (
             <div className="error-message">
               ❌ {error}
+            </div>
+          )}
+
+          {importSuccess && (
+            <div className="success-message">
+              {importSuccess}
             </div>
           )}
         </div>

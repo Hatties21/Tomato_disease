@@ -3,10 +3,19 @@ import './ExplainabilityDisplay.css';
 
 const ExplainabilityDisplay = ({ results }) => {
   const [activeTab, setActiveTab] = useState('overview');
+  const [fullscreenImage, setFullscreenImage] = useState(null);
 
   // Note: Explainability features will be populated when Task 5 integration is complete
   // For now, we show placeholders
   const hasExplainability = results.explanations !== undefined;
+
+  const openFullscreen = (imageSrc, title) => {
+    setFullscreenImage({ src: imageSrc, title });
+  };
+
+  const closeFullscreen = () => {
+    setFullscreenImage(null);
+  };
 
   return (
     <div className="explainability-display">
@@ -39,12 +48,6 @@ const ExplainabilityDisplay = ({ results }) => {
               onClick={() => setActiveTab('shap')}
             >
               📊 SHAP Values
-            </button>
-            <button
-              className={`tab-button ${activeTab === 'gradcam' ? 'active' : ''}`}
-              onClick={() => setActiveTab('gradcam')}
-            >
-              🔥 Grad-CAM
             </button>
             <button
               className={`tab-button ${activeTab === 'attention' ? 'active' : ''}`}
@@ -197,73 +200,6 @@ const ExplainabilityDisplay = ({ results }) => {
               </div>
             )}
 
-            {activeTab === 'gradcam' && (
-              <div className="gradcam-tab">
-                <h3>Grad-CAM Heatmap - Vùng quan trọng trên X-ray</h3>
-                {results.explanations.lung && results.explanations.lung.heatmaps ? (
-                  <div className="gradcam-visualization">
-                    <div className="heatmap-info">
-                      <p className="info-note">
-                        💡 Heatmap hiển thị các vùng trên X-ray mà mô hình AI tập trung vào khi đưa ra dự đoán. 
-                        Vùng màu đỏ/vàng là vùng quan trọng nhất.
-                      </p>
-                    </div>
-                    {results.explanations.lung.heatmaps.map((heatmap, idx) => (
-                      <div key={idx} className="heatmap-item">
-                        <h4>{heatmap.disease} - {(heatmap.confidence * 100).toFixed(1)}% confidence</h4>
-                        {heatmap.heatmap_path && (
-                          <img 
-                            src={`http://localhost:5000${heatmap.heatmap_path}`}
-                            alt={`${heatmap.disease} Heatmap`}
-                            className="gradcam-image"
-                            onError={(e) => {
-                              e.target.style.display = 'none';
-                              e.target.nextSibling.style.display = 'block';
-                            }}
-                          />
-                        )}
-                        <p style={{display: 'none', color: '#666', fontStyle: 'italic'}}>
-                          Không thể tải heatmap từ server
-                        </p>
-                        {heatmap.bbox && (
-                          <div className="bbox-info">
-                            <p><strong>Vùng phát hiện:</strong> x={heatmap.bbox[0]}, y={heatmap.bbox[1]}, 
-                            w={heatmap.bbox[2]}, h={heatmap.bbox[3]}</p>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : results.explanations.gradcam_heatmap_path ? (
-                  <div className="gradcam-visualization">
-                    <img 
-                      src={results.explanations.gradcam_heatmap_path} 
-                      alt="Grad-CAM Heatmap"
-                      className="gradcam-image"
-                    />
-                    {results.explanations.cardiac_region && (
-                      <div className="cardiac-region-info">
-                        <h4>Vùng tim được phát hiện</h4>
-                        <p>
-                          Tọa độ: ({results.explanations.cardiac_region.x_min}, 
-                          {results.explanations.cardiac_region.y_min}) - 
-                          ({results.explanations.cardiac_region.x_max}, 
-                          {results.explanations.cardiac_region.y_max})
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="no-data-message">
-                    <p>Không có dữ liệu Grad-CAM (cần ảnh X-ray)</p>
-                    <p className="hint">
-                      💡 Upload ảnh X-ray ngực để xem heatmap hiển thị các vùng quan trọng 
-                      mà mô hình AI sử dụng để đưa ra dự đoán
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
 
             {activeTab === 'attention' && (
               <div className="attention-tab">
@@ -275,18 +211,21 @@ const ExplainabilityDisplay = ({ results }) => {
                       {results.explanations.ecg_plots.main_plot && (
                         <div className="ecg-plot-section">
                           <h4>📊 Điện Tâm Đồ 12 Chuyển Đạo</h4>
-                          <img 
-                            key={results.explanations.ecg_plots.timestamp}
-                            src={`http://localhost:5000${results.explanations.ecg_plots.main_plot}`}
-                            alt="12-Lead ECG"
-                            className="ecg-plot-image"
-                            onError={(e) => {
-                              console.error('Failed to load ECG plot:', e.target.src);
-                              e.target.style.display = 'none';
-                              e.target.nextSibling.style.display = 'block';
-                            }}
-                            onLoad={() => console.log('ECG plot loaded successfully')}
-                          />
+                          <div className="ecg-plot-wrapper" onClick={() => openFullscreen(`http://localhost:5000${results.explanations.ecg_plots.main_plot}`, 'Điện Tâm Đồ 12 Chuyển Đạo')}>
+                            <img 
+                              key={results.explanations.ecg_plots.timestamp}
+                              src={`http://localhost:5000${results.explanations.ecg_plots.main_plot}`}
+                              alt="12-Lead ECG"
+                              className="ecg-plot-image clickable"
+                              onError={(e) => {
+                                console.error('Failed to load ECG plot:', e.target.src);
+                                e.target.style.display = 'none';
+                                e.target.nextSibling.style.display = 'block';
+                              }}
+                              onLoad={() => console.log('ECG plot loaded successfully')}
+                            />
+                            <div className="zoom-hint">🔍 Click để phóng to</div>
+                          </div>
                           <p style={{display: 'none', color: '#666', fontStyle: 'italic'}}>
                             Không thể tải biểu đồ ECG từ server
                           </p>
@@ -297,18 +236,21 @@ const ExplainabilityDisplay = ({ results }) => {
                       {results.explanations.ecg_plots.lead_ii_plot && (
                         <div className="ecg-plot-section">
                           <h4>🔍 Chuyển Đạo II Chi Tiết (với vùng bất thường)</h4>
-                          <img 
-                            key={results.explanations.ecg_plots.timestamp + '_lead2'}
-                            src={`http://localhost:5000${results.explanations.ecg_plots.lead_ii_plot}`}
-                            alt="Lead II Detail"
-                            className="ecg-plot-image"
-                            onError={(e) => {
-                              console.error('Failed to load Lead II plot:', e.target.src);
-                              e.target.style.display = 'none';
-                              e.target.nextSibling.style.display = 'block';
-                            }}
-                            onLoad={() => console.log('Lead II plot loaded successfully')}
-                          />
+                          <div className="ecg-plot-wrapper" onClick={() => openFullscreen(`http://localhost:5000${results.explanations.ecg_plots.lead_ii_plot}`, 'Chuyển Đạo II Chi Tiết')}>
+                            <img 
+                              key={results.explanations.ecg_plots.timestamp + '_lead2'}
+                              src={`http://localhost:5000${results.explanations.ecg_plots.lead_ii_plot}`}
+                              alt="Lead II Detail"
+                              className="ecg-plot-image clickable"
+                              onError={(e) => {
+                                console.error('Failed to load Lead II plot:', e.target.src);
+                                e.target.style.display = 'none';
+                                e.target.nextSibling.style.display = 'block';
+                              }}
+                              onLoad={() => console.log('Lead II plot loaded successfully')}
+                            />
+                            <div className="zoom-hint">🔍 Click để phóng to</div>
+                          </div>
                           <p style={{display: 'none', color: '#666', fontStyle: 'italic'}}>
                             Không thể tải biểu đồ ECG từ server
                           </p>
@@ -369,6 +311,21 @@ const ExplainabilityDisplay = ({ results }) => {
             )}
           </div>
         </>
+      )}
+
+      {/* Fullscreen Modal */}
+      {fullscreenImage && (
+        <div className="fullscreen-modal" onClick={closeFullscreen}>
+          <div className="fullscreen-content" onClick={(e) => e.stopPropagation()}>
+            <button className="close-button" onClick={closeFullscreen}>✕</button>
+            <h3 className="fullscreen-title">{fullscreenImage.title}</h3>
+            <img 
+              src={fullscreenImage.src} 
+              alt={fullscreenImage.title}
+              className="fullscreen-image"
+            />
+          </div>
+        </div>
       )}
     </div>
   );
