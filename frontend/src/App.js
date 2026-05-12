@@ -1,30 +1,40 @@
 // frontend/src/App.js
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { DiagnosisProvider } from './contexts/DiagnosisContext';
 import Header from './components/Header';
-import Dashboard from './pages/Dashboard';
-import Result from './pages/Result';
-import Records from './pages/Records';
-import XrayTest from './pages/XrayTest';
-import CardiacRiskAssessment from './pages/CardiacRiskAssessment';
+import TomatoDiagnose from './pages/TomatoDiagnose';
+import TomatoHistory from './pages/TomatoHistory';
+import TomatoResult from './pages/TomatoResult';
+import TomatoVisualization from './pages/TomatoVisualization';
 import './styles/modern-theme.css';
 
 function App() {
   return (
-    <div className="app-shell">
-      <Router>
-        <Header />
-        <Routes>
-          {/* All routes are now public - no authentication */}
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/result" element={<Result />} />
-          <Route path="/records" element={<Records />} />
-          <Route path="/xray-test" element={<XrayTest />} />
-          <Route path="/cardiac-risk" element={<CardiacRiskAssessment />} />
-        </Routes>
-      </Router>
-    </div>
+    <DiagnosisProvider>
+      <div className="app-shell">
+        <Router>
+          <Header />
+          <Routes>
+            {/* Tomato Disease Detection System - Public Routes */}
+            <Route path="/" element={<TomatoDiagnose />} />
+            <Route path="/tomato-diagnose" element={<TomatoDiagnose />} />
+            <Route path="/tomato-history" element={<TomatoHistory />} />
+            <Route path="/tomato-result/:id" element={<TomatoResult />} />
+            <Route path="/visualization" element={<TomatoVisualization />} />
+            
+            {/* Redirect legacy routes to new tomato routes */}
+            <Route path="/dashboard" element={<Navigate to="/tomato-diagnose" replace />} />
+            <Route path="/result" element={<Navigate to="/tomato-history" replace />} />
+            <Route path="/records" element={<Navigate to="/tomato-history" replace />} />
+            <Route path="/demo" element={<Navigate to="/visualization" replace />} />
+            
+            {/* Catch all - redirect to home */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Router>
+      </div>
+    </DiagnosisProvider>
   );
 }
 

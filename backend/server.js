@@ -1,439 +1,221 @@
-// server_ai_only.js
-// Pure AI Inference Server - No MongoDB, No Database, No User Management
-// Focus: X-ray detection, Cardiac risk assessment, Multi-modal AI predictions
+/**
+ * Tomato Disease Detection Backend Server
+ * 
+ * Node.js + Express backend cho hệ thống chẩn đoán bệnh cây cà chua
+ * 
+ * Features:
+ * - Chẩn đoán bệnh cà chua từ ảnh lá
+ * - Lưu trữ lịch sử chẩn đoán
+ * - Quản lý khuyến nghị điều trị
+ * - MongoDB Atlas integration
+ * - Health monitoring
+ */
 
 const express = require('express');
 const cors = require('cors');
-const multer = require('multer');
-const fs = require('fs');
+const mongoose = require('mongoose');
 const path = require('path');
-const { spawn } = require('child_process');
-const { createServer } = require('http');
 require('dotenv').config();
 
-const app = express();
-const httpServer = createServer(app);
+// Import logging và monitoring
+const { logger } = require('./logging/winston_logger');
+const { register: metricsRegister } = require('./monitoring/prometheus_metrics');
 
-// CORS setup - Allow all origins for AI inference
+// Import database config
+const { connectDatabase } = require('./config/database');
+
+const app = express();
+
+// ========== Middleware Setup ==========
+
+// CORS - Allow frontend access
 const corsOptions = {
-  origin: '*',
-  credentials: false
+  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  credentials: true,
+  optionsSuccessStatus: 200
 };
 app.use(cors(corsOptions));
 
 // Body parsers
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Serve static files (heatmaps, annotated images)
+// Serve static files (uploaded images, heatmaps)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
-// File upload middleware
-const upload = multer({ storage: multer.memoryStorage() });
+// Request logging middleware
+app.use((req, res, next) => {
+  const startTime = Date.now();
+  
+  res.on('finish', () => {
+    const duration = Date.now() - startTime;
+    logger.info(`${req.method} ${req.path}`, {
+      method: req.method,
+      path: req.path,
+      status: res.statusCode,
+      duration: `${duration}ms`,
+      ip: req.ip
+    });
+  });
+  
+  next();
+});
 
-// ========== Register Routes ==========
-const cardiacRiskRouter = require('./routes/cardiac_risk');
-app.use('/api/cardiac-risk', cardiacRiskRouter);
+// ========== Database Connection ==========
 
-// ========== Health Check ==========
+const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/tomato_disease';
+
+connectDatabase(mongoUri)
+  .then(() => {
+    logger.info('✓ MongoDB connected successfully');
+  })
+  .catch((err) => {
+    logger.error('✗ MongoDB connection failed:', err);
+    // Continue running without database (graceful degradation)
+  });
+
+// ========== Routes ==========
+
+// Health check endpoint
 app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'ok', 
-    message: 'AI Inference Server Running (Pure AI Mode)',
+  const dbStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
+  
+  res.json({
+    status: 'ok',
+    service: 'tomato-disease-backend',
     timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    database: dbStatus,
     features: [
-      'X-ray lung detection',
-      'Cardiac risk assessment',
-      'Multi-modal predictions'
+      'Chẩn đoán bệnh cà chua',
+      'Lưu trữ lịch sử',
+      'Khuyến nghị điều trị',
+      'Grad-CAM heatmaps'
     ]
   });
 });
 
-// ========== Helper Functions ==========
-
-/**
- * Call Python ML service via spawn (local fallback)
- */
-function runPredictLocal(payload) {
-  return new Promise((resolve, reject) => {
-    const script = path.join(__dirname, '../ml_service/predict.py');
-    const python = process.env.PYTHON_PATH || 'python';
-    const proc = spawn(python, [script], {
-      cwd: path.join(__dirname, '..')  // Run from project root
-    });
-    
-    let stdout = '';
-    let stderr = '';
-    
-    proc.stdin.write(JSON.stringify(payload));
-    proc.stdin.end();
-    
-    proc.stdout.on('data', chunk => stdout += chunk.toString());
-    proc.stderr.on('data', chunk => stderr += chunk.toString());
-    
-    proc.on('close', code => {
-      if (code !== 0) {
-        console.error('Prediction stderr:', stderr);
-        reject(new Error('Prediction error'));
-      } else {
-        try {
-          resolve(JSON.parse(stdout.trim()));
-        } catch (e) {
-          console.error('Prediction JSON parse error:', e);
-          reject(new Error('Invalid JSON from Python'));
-        }
-      }
-    });
-    
-    proc.on('error', err => {
-      console.error('Prediction spawn error:', err);
-      reject(err);
-    });
-  });
-}
-
-/**
- * Try ML service (HTTP); fallback to Python local if fails
- */
-async function runPredict(payload) {
-  const mlBase = process.env.ML_SERVICE_URL;
-  const hasFetch = typeof fetch !== 'undefined';
-
-  // Try ML service first if configured
-  if (mlBase && hasFetch) {
-    const controller = new AbortController();
-    const timeoutMs = Number(process.env.ML_SERVICE_TIMEOUT || 60000);
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const url = mlBase.replace(/\/$/, '') + '/predict';
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal
-      });
-      clearTimeout(timeout);
-
-      if (!resp.ok) {
-        const text = await resp.text();
-        throw new Error(`ML service error ${resp.status}: ${text}`);
-      }
-      const data = await resp.json();
-      console.log('✓ ML service responded');
-      return data;
-    } catch (err) {
-      clearTimeout(timeout);
-      console.error('⚠️ ML service call failed, fallback to local spawn:', err.message || err);
-    }
-  }
-
-  // Fallback to local Python
-  return runPredictLocal(payload);
-}
-
-/**
- * Generate AI suggestion from prediction results
- */
-function generateAISuggestion(result) {
-  const probs = result.probabilities || {};
-  const highRiskDiseases = Object.entries(probs)
-    .filter(([_, prob]) => {
-      const probValue = typeof prob === 'number' ? prob : prob?.probability || 0;
-      return probValue > 70;
-    })
-    .map(([disease, prob]) => {
-      const probValue = typeof prob === 'number' ? prob : prob.probability;
-      return `${disease} (${probValue}%)`;
-    });
-  
-  if (highRiskDiseases.length > 0) {
-    return `⚠️ High risk detected: ${highRiskDiseases.join(', ')}. Recommend urgent consultation.`;
-  }
-  
-  const mediumRiskDiseases = Object.entries(probs)
-    .filter(([_, prob]) => {
-      const probValue = typeof prob === 'number' ? prob : prob?.probability || 0;
-      return probValue > 40 && probValue <= 70;
-    })
-    .map(([disease, prob]) => {
-      const probValue = typeof prob === 'number' ? prob : prob.probability;
-      return `${disease} (${probValue}%)`;
-    });
-  
-  if (mediumRiskDiseases.length > 0) {
-    return `⚠️ Medium risk: ${mediumRiskDiseases.join(', ')}. Consider follow-up examination.`;
-  }
-  
-  return '✅ Low risk detected. Continue routine health monitoring.';
-}
-
-// ========== AI INFERENCE ENDPOINTS ==========
-
-/**
- * X-ray Lung Detection Endpoint
- * POST /api/xray/detect
- * 
- * Features:
- * - Multi-disease detection with bounding boxes
- * - Grad-CAM heatmaps for explainability
- * - Triage classification (Critical/Urgent/Routine/Normal)
- * - Performance metrics
- */
-app.post('/api/xray/detect', upload.single('image'), async (req, res) => {
-  const startTime = Date.now();
-  
+// Prometheus metrics endpoint
+app.get('/metrics', async (req, res) => {
   try {
-    console.log('→ X-ray detection request received');
-    
-    // Validate image file
-    if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        error: {
-          code: 'MISSING_PARAMETER',
-          message: 'Missing required parameter: image',
-          details: 'Please upload an X-ray image file (DICOM, PNG, or JPG)',
-          timestamp: new Date().toISOString()
-        }
-      });
-    }
-    
-    // Save uploaded image
-    const uploadsDir = path.join(__dirname, 'uploads', 'xrays');
-    if (!fs.existsSync(uploadsDir)) {
-      fs.mkdirSync(uploadsDir, { recursive: true });
-    }
-    
-    const timestamp = Date.now();
-    const imagePath = path.join(uploadsDir, `${timestamp}_${req.file.originalname}`);
-    fs.writeFileSync(imagePath, req.file.buffer);
-    console.log('✓ X-ray image saved:', imagePath);
-    
-    // Parse request parameters
-    const patientAge = req.body.patient_age ? parseInt(req.body.patient_age) : null;
-    const patientGender = req.body.patient_gender || null;
-    const viewPosition = req.body.view_position || null;
-    const confidenceThreshold = req.body.confidence_threshold ? parseFloat(req.body.confidence_threshold) : 0.3;
-    const enableHeatmaps = req.body.enable_heatmaps !== 'false';
-    const enableTriage = req.body.enable_triage !== 'false';
-    
-    // Build payload for Python ML service
-    const payload = {
-      mode: 'xray_detection',
-      image_path: imagePath,
-      patient_metadata: {
-        patient_age: patientAge,
-        patient_gender: patientGender,
-        view_position: viewPosition
-      },
-      config: {
-        confidence_threshold: confidenceThreshold,
-        enable_gradcam: enableHeatmaps,
-        enable_triage: enableTriage
-      }
-    };
-    
-    console.log('→ Calling Python ML service for X-ray detection...');
-    
-    // Call Python ML service
-    let result;
-    try {
-      result = await new Promise((resolve, reject) => {
-        const script = path.join(__dirname, '../ml_service/xray_detect_cli.py');
-        const python = process.env.PYTHON_PATH || 'python';
-        const proc = spawn(python, [script], {
-          cwd: path.join(__dirname, '..')
-        });
-        
-        let stdout = '';
-        let stderr = '';
-        
-        proc.stdin.write(JSON.stringify(payload));
-        proc.stdin.end();
-        
-        proc.stdout.on('data', chunk => stdout += chunk.toString());
-        proc.stderr.on('data', chunk => stderr += chunk.toString());
-        
-        proc.on('close', code => {
-          if (code !== 0) {
-            console.error('Python stderr:', stderr);
-            reject(new Error(`Python process exited with code ${code}`));
-          } else {
-            try {
-              resolve(JSON.parse(stdout.trim()));
-            } catch (e) {
-              console.error('JSON parse error:', e);
-              reject(new Error('Invalid JSON from Python service'));
-            }
-          }
-        });
-        
-        proc.on('error', err => reject(err));
-      });
-      
-      console.log('✓ Python ML service returned results');
-    } catch (mlError) {
-      console.error('❌ ML Service error:', mlError);
-      return res.status(500).json({
-        success: false,
-        error: {
-          code: 'INFERENCE_FAILED',
-          message: 'X-ray detection inference failed',
-          details: mlError.message,
-          timestamp: new Date().toISOString()
-        }
-      });
-    }
-    
-    // Handle ML service errors
-    if (result.error) {
-      console.error('❌ ML service returned error:', result.error);
-      return res.status(500).json({
-        success: false,
-        error: {
-          code: result.error_code || 'INFERENCE_FAILED',
-          message: result.error,
-          details: result.details || '',
-          timestamp: new Date().toISOString()
-        }
-      });
-    }
-    
-    // Extract results
-    const imageId = result.image_id || `img_${timestamp}`;
-    const detections = result.detections || [];
-    const triageLevel = result.triage_level || 'normal';
-    const triagePriorityScore = result.triage_priority_score || 0;
-    const heatmaps = result.heatmaps || {};
-    const annotatedImagePath = result.annotated_image_path || null;
-    const findingsSummary = result.findings_summary || {};
-    const performance = {
-      inference_time_ms: result.inference_time_ms || 0,
-      preprocessing_time_ms: result.preprocessing_time_ms || 0,
-      postprocessing_time_ms: result.postprocessing_time_ms || 0,
-      total_time_ms: result.total_time_ms || (Date.now() - startTime)
-    };
-    
-    console.log(`✓ Detection complete: ${detections.length} findings, triage: ${triageLevel}`);
-    
-    // Return successful response
-    res.json({
-      success: true,
-      image_id: imageId,
-      timestamp: new Date().toISOString(),
-      triage_level: triageLevel,
-      triage_priority_score: triagePriorityScore,
-      detections: detections,
-      findings_summary: findingsSummary,
-      heatmaps: heatmaps,
-      annotated_image_path: annotatedImagePath,
-      performance: performance,
-      ai_suggestion: generateAISuggestion({ probabilities: findingsSummary })
-    });
-    
+    res.set('Content-Type', metricsRegister.contentType);
+    const metrics = await metricsRegister.metrics();
+    res.end(metrics);
   } catch (err) {
-    console.error('❌ Error /api/xray/detect:', err);
-    res.status(500).json({
-      success: false,
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'Internal server error during X-ray detection',
-        details: err.message,
-        timestamp: new Date().toISOString()
-      }
-    });
+    logger.error('Error generating metrics:', err);
+    res.status(500).end();
   }
 });
 
-// NOTE: /api/cardiac-risk/predict is now handled by routes/cardiac_risk.js
+// API Routes
+const tomatoRoutes = require('./routes/tomato');
+app.use('/api/tomato', tomatoRoutes);
 
-/**
- * Basic Diagnosis Endpoint (Legacy compatibility)
- * POST /diagnose
- */
-app.post('/diagnose', upload.single('xray_image'), async (req, res) => {
-  try {
-    let payload = {};
-    let savedXrayPath = null;
-    
-    // Handle X-ray image if provided
-    if (req.file) {
-      const uploadsDir = path.join(__dirname, 'uploads', 'xrays');
-      if (!fs.existsSync(uploadsDir)) {
-        fs.mkdirSync(uploadsDir, { recursive: true });
-      }
-      const imgPath = path.join(uploadsDir, `${Date.now()}_${req.file.originalname}`);
-      fs.writeFileSync(imgPath, req.file.buffer);
-      savedXrayPath = imgPath;
-      payload.xray_path = savedXrayPath;
+// Root endpoint
+app.get('/', (req, res) => {
+  res.json({
+    message: 'Tomato Disease Detection API',
+    version: '1.0.0',
+    endpoints: {
+      health: 'GET /health',
+      metrics: 'GET /metrics',
+      diagnose: 'POST /api/tomato/diagnose',
+      history: 'GET /api/tomato/history/:userId',
+      statistics: 'GET /api/tomato/statistics',
+      recommendations: 'GET /api/tomato/recommendations'
+    },
+    documentation: 'https://github.com/yourusername/tomato-disease-detection'
+  });
+});
+
+// ========== Error Handling ==========
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    error: {
+      code: 'NOT_FOUND',
+      message: 'Endpoint không tồn tại',
+      path: req.path,
+      timestamp: new Date().toISOString()
     }
-    
-    // Add clinical data from body
-    Object.assign(payload, req.body);
-    
-    console.log('→ Calling ML service with payload...');
-    
-    // Call ML service
-    let result;
-    try {
-      result = await runPredict(payload);
-      console.log('✓ ML service returned results');
-    } catch (mlError) {
-      console.error('❌ ML Service error:', mlError);
-      return res.status(500).json({
-        error: 'Prediction service error',
-        details: mlError.message
-      });
+  });
+});
+
+// Global error handler
+app.use((err, req, res, next) => {
+  logger.error('Unhandled error:', {
+    error: err.message,
+    stack: err.stack,
+    path: req.path,
+    method: req.method
+  });
+  
+  res.status(err.status || 500).json({
+    success: false,
+    error: {
+      code: err.code || 'INTERNAL_ERROR',
+      message: err.message || 'Lỗi server nội bộ',
+      details: process.env.NODE_ENV === 'development' ? err.stack : undefined,
+      timestamp: new Date().toISOString()
     }
-    
-    // Handle ML service errors
-    if (result.error) {
-      console.error('❌ ML service returned error:', result.error);
-      return res.status(500).json({
-        error: 'Prediction failed',
-        details: result.error
-      });
-    }
-    
-    // Return results
-    res.json({
-      probabilities: result.probabilities || result,
-      explanations: result.explanations || {},
-      ai_suggestion: generateAISuggestion(result)
-    });
-    
-  } catch (err) {
-    console.error('❌ Error /diagnose:', err);
-    res.status(500).json({
-      error: 'Server error',
-      details: err.message
-    });
-  }
+  });
 });
 
 // ========== Server Startup ==========
+
 const PORT = process.env.PORT || 5000;
-httpServer.listen(PORT, () => {
-  console.log('='.repeat(60));
-  console.log('🚀 AI Inference Server Started (Pure AI Mode)');
-  console.log('='.repeat(60));
-  console.log(`📡 Server running on port ${PORT}`);
+
+app.listen(PORT, () => {
+  console.log('='.repeat(70));
+  console.log('🍅 Tomato Disease Detection Backend Server');
+  console.log('='.repeat(70));
+  console.log(`📡 Server đang chạy trên port ${PORT}`);
   console.log(`🏥 Health check: http://localhost:${PORT}/health`);
+  console.log(`📊 Metrics: http://localhost:${PORT}/metrics`);
   console.log('');
-  console.log('📋 Available AI Endpoints:');
-  console.log(`   • POST /api/xray/detect - X-ray lung detection`);
-  console.log(`   • POST /api/cardiac-risk/predict - Cardiac risk assessment`);
-  console.log(`   • POST /diagnose - Basic diagnosis (legacy)`);
+  console.log('📋 API Endpoints:');
+  console.log(`   • POST /api/tomato/diagnose - Chẩn đoán bệnh cà chua`);
+  console.log(`   • GET  /api/tomato/history/:userId - Lịch sử chẩn đoán`);
+  console.log(`   • GET  /api/tomato/statistics - Thống kê`);
+  console.log(`   • GET  /api/tomato/recommendations - Danh sách khuyến nghị`);
   console.log('');
   console.log('✨ Features:');
-  console.log('   • Multi-disease detection');
+  console.log('   • 10 loại bệnh cà chua');
   console.log('   • Grad-CAM heatmaps');
-  console.log('   • Triage classification');
-  console.log('   • Multi-modal predictions');
-  console.log('   • Explainability (SHAP, Attention)');
+  console.log('   • MongoDB Atlas storage');
+  console.log('   • Khuyến nghị điều trị bằng tiếng Việt');
+  console.log('   • Performance monitoring');
   console.log('');
-  console.log('🎯 Pure AI Mode: No database, No user management');
-  console.log('='.repeat(60));
+  console.log(`🗄️  Database: ${mongoose.connection.readyState === 1 ? 'Connected' : 'Disconnected'}`);
+  console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log('='.repeat(70));
+  
+  logger.info('Server started successfully', {
+    port: PORT,
+    environment: process.env.NODE_ENV || 'development',
+    database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
+  });
+});
+
+// Graceful shutdown
+process.on('SIGTERM', () => {
+  logger.info('SIGTERM signal received: closing HTTP server');
+  
+  mongoose.connection.close(false, () => {
+    logger.info('MongoDB connection closed');
+    process.exit(0);
+  });
+});
+
+process.on('SIGINT', () => {
+  logger.info('SIGINT signal received: closing HTTP server');
+  
+  mongoose.connection.close(false, () => {
+    logger.info('MongoDB connection closed');
+    process.exit(0);
+  });
 });
 
 module.exports = app;

@@ -19,9 +19,9 @@ import './HeatmapRenderer.css';
 const HeatmapRenderer = ({ 
   baseImage,
   heatmapUrl,
-  opacity = 0.4,
+  opacity = 0.5,
   colormap = 'jet',
-  blurRadius = 8,
+  blurRadius = 2,
   showLegend = true,
   onError
 }) => {

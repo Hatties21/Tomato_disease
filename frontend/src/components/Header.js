@@ -5,12 +5,11 @@ export default function Header() {
   const location = useLocation();
   const [navOpen, setNavOpen] = useState(false);
 
-  // All users see the same navigation - no authentication
+  // Tomato Disease Detection System - Public Navigation
   const quickLinks = [
-    { to: '/dashboard', label: 'Chuẩn đoán' },
-    { to: '/xray-test', label: '🔬 Test X-quang' },
-    { to: '/cardiac-risk', label: '❤️ Rủi ro Tim mạch' },
-    { to: '/records', label: 'Hồ sơ bệnh án' }
+    { to: '/tomato-diagnose', label: '🍅 Chẩn đoán' },
+    { to: '/tomato-history', label: '📋 Lịch sử' },
+    { to: '/visualization', label: '🔬 Visualization' }
   ];
 
   const isActive = (path) => location.pathname.startsWith(path);
@@ -19,10 +18,10 @@ export default function Header() {
     <header className="app-header">
       <div className="nav-container">
         <Link to="/" className="brand-mark">
-          <span>HP</span>
+          <span>🍅</span>
           <div>
-            <div>Health Predictor</div>
-            <small className="text-muted-soft">Chẩn đoán thông minh</small>
+            <div>Tomato Disease Detector</div>
+            <small className="text-muted-soft">Chẩn đoán bệnh cà chua</small>
           </div>
         </Link>
 

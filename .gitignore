@@ -10,6 +10,9 @@ venv/
 data/*
 !data/.gitignore
 
+# Raw dataset (PlantVillage)
+ml_service/tomato/data/raw/
+
 # Environment variables
 .env
 backend/.env
