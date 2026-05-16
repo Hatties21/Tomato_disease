@@ -9,11 +9,13 @@ const router = express.Router();
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const mongoose = require('mongoose');
 const { spawn } = require('child_process');
 
 // Import models
 const TomatoDiagnosis = require('../models/TomatoDiagnosis');
 const TomatoRecommendation = require('../models/TomatoRecommendation');
+const fallbackRecommendations = require('../../ml_service/tomato/data/recommendations.json');
 
 // Import logger
 const { logger } = require('../logging/winston_logger');
@@ -23,6 +25,43 @@ const {
   recordApiRequest,
   recordMLServiceCall
 } = require('../monitoring/prometheus_metrics');
+
+const isDatabaseConnected = () => mongoose.connection.readyState === 1;
+
+function getFallbackRecommendations() {
+  return Object.entries(fallbackRecommendations).map(([diseaseClass, recommendation]) => ({
+    diseaseClass,
+    ...recommendation
+  }));
+}
+
+function getFallbackRecommendation(diseaseClass) {
+  const recommendation = fallbackRecommendations[diseaseClass];
+  return recommendation ? { diseaseClass, ...recommendation } : null;
+}
+
+function normalizeSeverity(severity) {
+  if (!severity) return null;
+
+  return {
+    severity: severity.severity || 'unknown',
+    severityVi: severity.severity_vi || severity.severityVi || 'Chưa xác định',
+    severityEn: severity.severity_en || severity.severityEn || 'Unknown',
+    severityLevel: typeof severity.severity_level === 'number'
+      ? severity.severity_level
+      : (typeof severity.severityLevel === 'number' ? severity.severityLevel : -1),
+    severityColor: severity.severity_color || severity.severityColor || '#6b7280',
+    affectedPercentage: typeof severity.affected_percentage === 'number'
+      ? severity.affected_percentage
+      : (typeof severity.affectedPercentage === 'number' ? severity.affectedPercentage : 0),
+    maxActivation: typeof severity.max_activation === 'number'
+      ? severity.max_activation
+      : (typeof severity.maxActivation === 'number' ? severity.maxActivation : null),
+    meanActivation: typeof severity.mean_activation === 'number'
+      ? severity.mean_activation
+      : (typeof severity.meanActivation === 'number' ? severity.meanActivation : null)
+  };
+}
 
 // ========== File Upload Configuration ==========
 
@@ -231,9 +270,13 @@ router.post('/diagnose', upload.single('image'), async (req, res) => {
     const oodDetection = mlResult.ood_detection || {};
     const qualityCheck = mlResult.quality_check || {};
     const calibration = mlResult.calibration || {};
+    const severity = normalizeSeverity(mlResult.severity);
     
     // Save to database
     let savedDiagnosis = null;
+    if (!isDatabaseConnected()) {
+      logger.warn('Database disconnected; skipping diagnosis persistence');
+    } else {
     try {
       const diagnosisData = {
         userId,
@@ -253,13 +296,14 @@ router.post('/diagnose', upload.single('image'), async (req, res) => {
         heatmapImagePath: heatmapPath,
         overlayImagePath: overlayPath,
         recommendation: recommendation ? {
-          nameVi: recommendation.name_vi,
-          nameEn: recommendation.name_en,
+          nameVi: recommendation.name_vi || recommendation.nameVi,
+          nameEn: recommendation.name_en || recommendation.nameEn,
           symptoms: recommendation.symptoms,
           cause: recommendation.cause,
           treatment: recommendation.treatment,
           prevention: recommendation.prevention
         } : null,
+        severity: severity,
         warnings: warnings,
         oodDetection: {
           isOod: oodDetection.is_ood || false,
@@ -285,6 +329,7 @@ router.post('/diagnose', upload.single('image'), async (req, res) => {
       logger.error('Database save error:', dbError);
       // Continue without saving (graceful degradation)
     }
+    }
     
     // Calculate total time
     const totalTime = Date.now() - startTime;
@@ -301,11 +346,13 @@ router.post('/diagnose', upload.single('image'), async (req, res) => {
         confidence: confidence,
         rawConfidence: rawConfidence,
         isReliable: isReliable,
-        top3Predictions: top3
+        top3Predictions: top3,
+        severity: severity
       },
       heatmap: heatmapPath,
       overlay: overlayPath,
       recommendation: recommendation,
+      severity: severity,
       warnings: warnings,
       oodDetection: oodDetection,
       qualityCheck: qualityCheck,
@@ -356,6 +403,24 @@ router.get('/history/:userId', async (req, res) => {
   try {
     const { userId } = req.params;
     const { page = 1, limit = 10, diseaseClass } = req.query;
+
+    if (!isDatabaseConnected()) {
+      return res.json({
+        success: true,
+        data: [],
+        diagnoses: [],
+        pagination: {
+          page: parseInt(page),
+          currentPage: parseInt(page),
+          limit: parseInt(limit),
+          total: 0,
+          totalItems: 0,
+          pages: 0,
+          totalPages: 0
+        },
+        warning: 'Database disconnected; returning empty history'
+      });
+    }
     
     const options = {
       page: parseInt(page),
@@ -365,10 +430,18 @@ router.get('/history/:userId', async (req, res) => {
     
     const result = await TomatoDiagnosis.getUserHistory(userId, options);
     
+    const pagination = {
+      ...result.pagination,
+      currentPage: result.pagination.page,
+      totalPages: result.pagination.pages,
+      totalItems: result.pagination.total
+    };
+
     res.json({
       success: true,
       data: result.diagnoses,
-      pagination: result.pagination
+      diagnoses: result.diagnoses,
+      pagination
     });
     
   } catch (err) {
@@ -396,12 +469,29 @@ router.get('/history/:userId', async (req, res) => {
 router.get('/statistics', async (req, res) => {
   try {
     const { userId } = req.query;
+
+    if (!isDatabaseConnected()) {
+      const stats = { total: 0, byDisease: [] };
+      return res.json({
+        success: true,
+        data: stats,
+        statistics: {
+          totalDiagnoses: 0,
+          diseaseDistribution: []
+        },
+        warning: 'Database disconnected; returning empty statistics'
+      });
+    }
     
     const stats = await TomatoDiagnosis.getStatistics(userId || null);
     
     res.json({
       success: true,
-      data: stats
+      data: stats,
+      statistics: {
+        totalDiagnoses: stats.total,
+        diseaseDistribution: stats.byDisease
+      }
     });
     
   } catch (err) {
@@ -425,11 +515,22 @@ router.get('/statistics', async (req, res) => {
  */
 router.get('/recommendations', async (req, res) => {
   try {
+    if (!isDatabaseConnected()) {
+      const recommendations = getFallbackRecommendations();
+      return res.json({
+        success: true,
+        data: recommendations,
+        recommendations,
+        source: 'fallback-json'
+      });
+    }
+
     const recommendations = await TomatoRecommendation.getAllRecommendations();
     
     res.json({
       success: true,
-      data: recommendations
+      data: recommendations,
+      recommendations
     });
     
   } catch (err) {
@@ -454,6 +555,28 @@ router.get('/recommendations', async (req, res) => {
 router.get('/recommendations/:diseaseClass', async (req, res) => {
   try {
     const { diseaseClass } = req.params;
+
+    if (!isDatabaseConnected()) {
+      const recommendation = getFallbackRecommendation(diseaseClass);
+
+      if (!recommendation) {
+        return res.status(404).json({
+          success: false,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'KhÃ´ng tÃ¬m tháº¥y khuyáº¿n nghá»‹ cho loáº¡i bá»‡nh nÃ y',
+            timestamp: new Date().toISOString()
+          }
+        });
+      }
+
+      return res.json({
+        success: true,
+        data: recommendation,
+        recommendation,
+        source: 'fallback-json'
+      });
+    }
     
     const recommendation = await TomatoRecommendation.getByDiseaseClass(diseaseClass);
     
@@ -470,7 +593,8 @@ router.get('/recommendations/:diseaseClass', async (req, res) => {
     
     res.json({
       success: true,
-      data: recommendation
+      data: recommendation,
+      recommendation
     });
     
   } catch (err) {
@@ -495,6 +619,29 @@ router.get('/recommendations/:diseaseClass', async (req, res) => {
 router.get('/diagnosis/:diagnosisId', async (req, res) => {
   try {
     const { diagnosisId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(diagnosisId)) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_ID',
+          message: 'ID cháº©n Ä‘oÃ¡n khÃ´ng há»£p lá»‡',
+          timestamp: new Date().toISOString()
+        }
+      });
+    }
+
+    if (!isDatabaseConnected()) {
+      return res.status(404).json({
+        success: false,
+        error: {
+          code: 'NOT_FOUND',
+          message: 'KhÃ´ng tÃ¬m tháº¥y cháº©n Ä‘oÃ¡n',
+          timestamp: new Date().toISOString()
+        },
+        warning: 'Database disconnected'
+      });
+    }
     
     const diagnosis = await TomatoDiagnosis.findById(diagnosisId);
     
@@ -511,7 +658,8 @@ router.get('/diagnosis/:diagnosisId', async (req, res) => {
     
     res.json({
       success: true,
-      data: diagnosis
+      data: diagnosis,
+      diagnosis
     });
     
   } catch (err) {

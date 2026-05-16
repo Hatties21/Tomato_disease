@@ -1,8 +1,8 @@
 /**
- * Colormap utilities for medical heatmap visualization
+ * Colormap utilities for tomato disease heatmap visualization
  * 
- * Provides smooth color gradients for professional medical imaging:
- * - Jet: Blue → Cyan → Green → Yellow → Red (medical standard)
+ * Provides smooth color gradients for model explainability:
+ * - Jet: Blue → Cyan → Green → Yellow → Red
  * - Hot: Black → Red → Orange → Yellow → White
  * - Viridis: Purple → Blue → Green → Yellow (colorblind-friendly)
  * - Turbo: Blue → Cyan → Green → Yellow → Orange → Red (improved jet)
@@ -11,7 +11,7 @@
  */
 
 /**
- * Jet colormap (medical standard)
+ * Jet colormap
  * Smooth gradient: Blue → Cyan → Green → Yellow → Red
  * 
  * @param {number} value - Normalized value (0.0 to 1.0)
@@ -191,7 +191,7 @@ export const generateColorScaleLegend = (colormap, width = 300, height = 30) => 
  */
 export const getColormapLabel = (name) => {
   const labels = {
-    jet: 'Jet (Medical Standard)',
+    jet: 'Jet',
     hot: 'Hot (Black-Red-Yellow)',
     viridis: 'Viridis (Colorblind-Friendly)',
     turbo: 'Turbo (Improved Jet)'

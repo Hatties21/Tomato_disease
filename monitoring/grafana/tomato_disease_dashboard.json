@@ -1,0 +1,121 @@
+{
+  "dashboard": {
+    "title": "Tomato Disease Detection",
+    "tags": ["tomato", "ml", "plant-health"],
+    "timezone": "browser",
+    "schemaVersion": 16,
+    "version": 1,
+    "refresh": "30s",
+    "panels": [
+      {
+        "id": 1,
+        "title": "API Request Rate",
+        "type": "graph",
+        "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+        "targets": [
+          {
+            "expr": "sum(rate(api_requests_total[5m])) by (route, status_code)",
+            "legendFormat": "{{route}} {{status_code}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          { "label": "Requests/sec", "format": "short" },
+          { "format": "short" }
+        ],
+        "xaxis": { "mode": "time" }
+      },
+      {
+        "id": 2,
+        "title": "API Latency P95",
+        "type": "graph",
+        "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(api_request_duration_seconds_bucket[5m])) by (le))",
+            "legendFormat": "p95",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          { "label": "Seconds", "format": "s" },
+          { "format": "short" }
+        ],
+        "xaxis": { "mode": "time" }
+      },
+      {
+        "id": 3,
+        "title": "ML Service Call Latency P95",
+        "type": "graph",
+        "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(ml_service_call_duration_seconds_bucket[5m])) by (le, endpoint))",
+            "legendFormat": "{{endpoint}} p95",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          { "label": "Seconds", "format": "s" },
+          { "format": "short" }
+        ],
+        "xaxis": { "mode": "time" }
+      },
+      {
+        "id": 4,
+        "title": "ML Service Call Result",
+        "type": "graph",
+        "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+        "targets": [
+          {
+            "expr": "sum(rate(ml_service_calls_total[5m])) by (success)",
+            "legendFormat": "success={{success}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          { "label": "Calls/sec", "format": "short" },
+          { "format": "short" }
+        ],
+        "xaxis": { "mode": "time" }
+      },
+      {
+        "id": 5,
+        "title": "Active Backend Requests",
+        "type": "graph",
+        "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+        "targets": [
+          {
+            "expr": "active_requests",
+            "legendFormat": "active",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          { "label": "Requests", "format": "short" },
+          { "format": "short" }
+        ],
+        "xaxis": { "mode": "time" }
+      },
+      {
+        "id": 6,
+        "title": "Backend Process Memory",
+        "type": "graph",
+        "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+        "targets": [
+          {
+            "expr": "process_resident_memory_bytes{job=\"tomato_backend\"}",
+            "legendFormat": "rss",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          { "label": "Bytes", "format": "bytes" },
+          { "format": "short" }
+        ],
+        "xaxis": { "mode": "time" }
+      }
+    ]
+  },
+  "overwrite": true
+}

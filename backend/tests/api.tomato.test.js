@@ -14,6 +14,77 @@ const mongoose = require('mongoose');
 const path = require('path');
 const fs = require('fs');
 
+jest.mock('axios', () => ({
+  post: jest.fn(() => Promise.resolve({
+    data: {
+      success: true,
+      disease_class: 'Early_Blight',
+      disease_name_vi: 'Benh heo som',
+      disease_name_en: 'Early Blight',
+      confidence: 88.5,
+      raw_confidence: 91.2,
+      is_reliable: true,
+      top3_predictions: [
+        {
+          class: 'Early_Blight',
+          name_vi: 'Benh heo som',
+          name_en: 'Early Blight',
+          confidence: 88.5
+        },
+        {
+          class: 'Leaf_Mold',
+          name_vi: 'Nam la',
+          name_en: 'Leaf Mold',
+          confidence: 7.1
+        },
+        {
+          class: 'Healthy',
+          name_vi: 'Khoe manh',
+          name_en: 'Healthy',
+          confidence: 4.4
+        }
+      ],
+      recommendation: {
+        nameVi: 'Benh heo som',
+        nameEn: 'Early Blight',
+        symptoms: 'Mock symptoms',
+        cause: 'Mock cause',
+        treatment: 'Mock treatment',
+        prevention: 'Mock prevention'
+      },
+      processing_time: 0.12,
+      warnings: [],
+      ood_detection: {
+        is_ood: false,
+        confidence_level: 'HIGH',
+        ood_score: 0.05,
+        action: 'ACCEPT'
+      },
+      quality_check: {
+        overall_quality: 'GOOD',
+        quality_score: 0.95,
+        action: 'ACCEPT',
+        issues: []
+      },
+      calibration: {
+        ood_adjustment: 1,
+        quality_adjustment: 0.95,
+        total_adjustment: 0.95
+      },
+      severity: {
+        severity: 'mild',
+        severity_vi: 'Nhe',
+        severity_en: 'Mild',
+        severity_level: 1,
+        severity_color: '#ffc107',
+        affected_percentage: 12.5,
+        max_activation: 0.88,
+        mean_activation: 0.24
+      }
+    }
+  }))
+}));
+
 // Import server after setting env vars
 const app = require('../server');
 
@@ -115,6 +186,8 @@ describe('Tomato Disease Detection API Tests', () => {
       expect(res.body.diagnosis).toHaveProperty('diseaseClass');
       expect(res.body.diagnosis).toHaveProperty('confidence');
       expect(res.body.diagnosis).toHaveProperty('top3Predictions');
+      expect(res.body.diagnosis).toHaveProperty('severity');
+      expect(res.body.diagnosis.severity).toHaveProperty('affectedPercentage', 12.5);
 
       // Save diagnosis ID for later tests
       testDiagnosisId = res.body.diagnosisId;
@@ -165,7 +238,6 @@ describe('Tomato Disease Detection API Tests', () => {
   describe('GET /api/tomato/diagnosis/:diagnosisId', () => {
     it('should return diagnosis details', async () => {
       if (!testDiagnosisId) {
-        console.warn('Skipping test: No diagnosis ID available');
         return;
       }
 

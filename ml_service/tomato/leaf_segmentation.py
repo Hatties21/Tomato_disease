@@ -33,13 +33,19 @@ def segment_leaf_simple(image_path, output_path=None):
     # Convert to HSV for better color segmentation
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
     
-    # Define range for green color (leaf)
-    # Adjust these values if needed
-    lower_green = np.array([25, 30, 30])   # Lower bound
-    upper_green = np.array([95, 255, 255]) # Upper bound
+    # Define MULTIPLE ranges to capture full leaf (including diseased areas)
+    # Range 1: Green (healthy leaf regions)
+    lower_green = np.array([25, 30, 30])
+    upper_green = np.array([95, 255, 255])
+    mask_green = cv2.inRange(hsv, lower_green, upper_green)
     
-    # Create mask
-    mask = cv2.inRange(hsv, lower_green, upper_green)
+    # Range 2: Yellow-Brown (diseased spots - blight, mold, septoria)
+    lower_yellow_brown = np.array([10, 20, 40])
+    upper_yellow_brown = np.array([30, 255, 255])
+    mask_yellow_brown = cv2.inRange(hsv, lower_yellow_brown, upper_yellow_brown)
+    
+    # Combine masks to capture full leaf including disease spots
+    mask = cv2.bitwise_or(mask_green, mask_yellow_brown)
     
     # Morphological operations to clean up mask
     kernel = np.ones((5, 5), np.uint8)

@@ -1,80 +1,68 @@
-# Docker Compose for Multimodal Cardiac Risk Assessment System
-# Validates: Requirements 16.1, 20.1, 20.2, 20.3
-
-version: '3.8'
+# Docker Compose for Tomato Disease Detection
 
 services:
-  # Redis Cache
-  redis:
-    image: redis:7-alpine
-    container_name: cardiac-redis
+  mongodb:
+    image: mongo:7
+    container_name: tomato-mongodb
     ports:
-      - "6379:6379"
-    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redis_pass_2024}
+      - "27017:27017"
     volumes:
-      - redis-data:/data
+      - mongo-data:/data/db
     healthcheck:
-      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
       interval: 10s
       timeout: 5s
       retries: 5
     restart: unless-stopped
     networks:
-      - cardiac-network
+      - tomato-network
 
-  # ML Service (Python)
   ml_service:
     build:
       context: ./ml_service
       dockerfile: Dockerfile
-    container_name: cardiac-ml-service
+    container_name: tomato-ml-service
     environment:
       - PYTHONUNBUFFERED=1
-      - MODEL_PATH=/app/models
-      - UPLOAD_PATH=/app/uploads
+      - API_HOST=0.0.0.0
+      - API_PORT=7000
+      - DEVICE=auto
       - LOG_LEVEL=INFO
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - REDIS_PASSWORD=${REDIS_PASSWORD:-redis_pass_2024}
     ports:
-      - "8000:8000"
+      - "7000:7000"
     volumes:
-      - ./ml_service/models:/app/models
-      - ./ml_service/uploads:/app/uploads
-      - ml-logs:/app/logs
-    depends_on:
-      redis:
-        condition: service_healthy
+      - ./ml_service/tomato/models:/app/tomato/models
+      - ./ml_service/tomato/outputs:/app/tomato/outputs
+      - tomato-ml-logs:/app/tomato/logs
     healthcheck:
-      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:7000/health', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
     restart: unless-stopped
     networks:
-      - cardiac-network
+      - tomato-network
 
-  # Backend Service (Node.js) - AI Only Mode
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: cardiac-backend
+    container_name: tomato-backend
     environment:
       - NODE_ENV=production
       - PORT=5000
-      - ML_SERVICE_URL=http://ml_service:8000
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - REDIS_PASSWORD=${REDIS_PASSWORD:-redis_pass_2024}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+      - MONGODB_URI=mongodb://mongodb:27017/tomato_disease
+      - ML_SERVICE_URL=http://ml_service:7000
+      - LOG_LEVEL=info
     ports:
       - "5000:5000"
     volumes:
       - ./backend/uploads:/app/uploads
-      - backend-logs:/app/logs
+      - tomato-backend-logs:/app/logs
     depends_on:
-      redis:
+      mongodb:
         condition: service_healthy
       ml_service:
         condition: service_healthy
@@ -86,12 +74,11 @@ services:
       start_period: 30s
     restart: unless-stopped
     networks:
-      - cardiac-network
+      - tomato-network
 
-  # Prometheus (from monitoring stack)
   prometheus:
     image: prom/prometheus:latest
-    container_name: cardiac-prometheus
+    container_name: tomato-prometheus
     ports:
       - "9091:9090"
     volumes:
@@ -99,19 +86,18 @@ services:
       - ./monitoring/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml
       - prometheus-data:/prometheus
     command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
-      - '--web.console.templates=/usr/share/prometheus/consoles'
-      - '--web.enable-lifecycle'
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    depends_on:
+      - backend
     restart: unless-stopped
     networks:
-      - cardiac-network
+      - tomato-network
 
-  # Grafana (from monitoring stack)
   grafana:
     image: grafana/grafana:latest
-    container_name: cardiac-grafana
+    container_name: tomato-grafana
     ports:
       - "3001:3000"
     environment:
@@ -125,32 +111,48 @@ services:
       - prometheus
     restart: unless-stopped
     networks:
-      - cardiac-network
+      - tomato-network
 
-  # Alertmanager (from monitoring stack)
   alertmanager:
     image: prom/alertmanager:latest
-    container_name: cardiac-alertmanager
+    container_name: tomato-alertmanager
     ports:
       - "9093:9093"
     volumes:
-      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
       - alertmanager-data:/alertmanager
     command:
-      - '--config.file=/etc/alertmanager/alertmanager.yml'
-      - '--storage.path=/alertmanager'
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
     restart: unless-stopped
     networks:
-      - cardiac-network
+      - tomato-network
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: tomato-node-exporter
+    ports:
+      - "9100:9100"
+    command:
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    restart: unless-stopped
+    networks:
+      - tomato-network
 
 volumes:
-  redis-data:
-  ml-logs:
-  backend-logs:
+  mongo-data:
+  tomato-ml-logs:
+  tomato-backend-logs:
   prometheus-data:
   grafana-data:
   alertmanager-data:
 
 networks:
-  cardiac-network:
+  tomato-network:
     driver: bridge

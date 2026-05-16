@@ -1,7 +1,6 @@
-// frontend/src/pages/TomatoHistory.jsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api from '../services/api';
 import './TomatoHistory.css';
 
 const TomatoHistory = () => {
@@ -25,24 +24,25 @@ const TomatoHistory = () => {
     'Target_Spot',
     'Yellow_Leaf_Curl_Virus',
     'Mosaic_Virus',
-    'Healthy'
+    'Healthy',
   ];
 
   const diseaseLabelsVi = {
-    'Bacterial_Spot': 'Đốm Vi Khuẩn',
-    'Early_Blight': 'Sương Mai Sớm',
-    'Late_Blight': 'Sương Mai Muộn',
-    'Leaf_Mold': 'Nấm Lá',
-    'Septoria_Leaf_Spot': 'Đốm Lá Septoria',
-    'Spider_Mites': 'Nhện Đỏ',
-    'Target_Spot': 'Đốm Mục Tiêu',
-    'Yellow_Leaf_Curl_Virus': 'Virus Xoăn Lá Vàng',
-    'Mosaic_Virus': 'Virus Khảm',
-    'Healthy': 'Khỏe Mạnh'
+    Bacterial_Spot: 'Đốm Vi Khuẩn',
+    Early_Blight: 'Sương Mai Sớm',
+    Late_Blight: 'Sương Mai Muộn',
+    Leaf_Mold: 'Nấm Lá',
+    Septoria_Leaf_Spot: 'Đốm Lá Septoria',
+    Spider_Mites: 'Nhện Đỏ',
+    Target_Spot: 'Đốm Mục Tiêu',
+    Yellow_Leaf_Curl_Virus: 'Virus Xoăn Lá Vàng',
+    Mosaic_Virus: 'Virus Khảm',
+    Healthy: 'Khỏe Mạnh',
   };
 
   useEffect(() => {
     fetchHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, filter, page]);
 
   const fetchHistory = async () => {
@@ -50,42 +50,27 @@ const TomatoHistory = () => {
     setError(null);
 
     try {
-      const params = {
-        page,
-        limit: 10
-      };
+      const params = { page, limit: 10 };
+      if (filter !== 'all') params.diseaseClass = filter;
 
-      if (filter !== 'all') {
-        params.diseaseClass = filter;
-      }
+      const response = await api.get(`/api/tomato/history/${userId}`, { params });
 
-      const response = await axios.get(
-        `http://localhost:5000/api/tomato/history/${userId}`,
-        { params }
-      );
-
-      setHistory(response.data.data || []); // Backend returns { success: true, data: [...] }
+      setHistory(response.data.data || []);
       setTotalPages(response.data.pagination?.pages || 1);
     } catch (err) {
-      console.error('Error fetching history:', err);
-      setError(err.response?.data?.error?.message || 'Không thể tải lịch sử');
+      setError(err.response?.data?.error?.message || 'Không thể tải lịch sử.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleViewDetail = (diagnosisId) => {
-    navigate(`/tomato-result/${diagnosisId}`);
-  };
-
-  const handleNewDiagnosis = () => {
-    navigate('/tomato-diagnose');
-  };
+  const handleViewDetail = (diagnosisId) => navigate(`/tomato-result/${diagnosisId}`);
+  const handleNewDiagnosis = () => navigate('/tomato-diagnose');
 
   const getConfidenceColor = (confidence) => {
-    if (confidence >= 90) return '#48bb78';
-    if (confidence >= 70) return '#ecc94b';
-    return '#f56565';
+    if (confidence >= 90) return '#1f7a4d';
+    if (confidence >= 70) return '#9a6b11';
+    return '#9b2c2c';
   };
 
   const formatDate = (dateString) => {
@@ -95,21 +80,20 @@ const TomatoHistory = () => {
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
     });
   };
 
   return (
     <div className="tomato-history-container">
       <div className="tomato-history-header">
-        <h1>📋 Lịch Sử Chẩn Đoán</h1>
-        <p>Xem lại các lần chẩn đoán trước đây</p>
+        <h1>Lịch Sử Chẩn Đoán</h1>
+        <p>Theo dõi các lần phân tích trước đây và xem lại kết quả chi tiết.</p>
       </div>
 
-      {/* Controls */}
       <div className="history-controls">
         <div className="user-input-group">
-          <label htmlFor="userId">User ID:</label>
+          <label htmlFor="userId">User ID</label>
           <input
             type="text"
             id="userId"
@@ -124,7 +108,7 @@ const TomatoHistory = () => {
         </div>
 
         <div className="filter-group">
-          <label htmlFor="filter">Lọc theo bệnh:</label>
+          <label htmlFor="filter">Lọc theo bệnh</label>
           <select
             id="filter"
             value={filter}
@@ -144,41 +128,37 @@ const TomatoHistory = () => {
         </div>
 
         <button onClick={handleNewDiagnosis} className="btn-new-diagnosis">
-          ➕ Chẩn Đoán Mới
+          Chẩn đoán mới
         </button>
       </div>
 
-      {/* Loading State */}
       {loading && (
         <div className="loading-state">
-          <div className="spinner"></div>
+          <div className="spinner" />
           <p>Đang tải lịch sử...</p>
         </div>
       )}
 
-      {/* Error State */}
       {error && (
         <div className="error-state">
-          <p>❌ {error}</p>
+          <p>{error}</p>
           <button onClick={fetchHistory} className="btn-retry">
-            🔄 Thử Lại
+            Thử lại
           </button>
         </div>
       )}
 
-      {/* Empty State */}
       {!loading && !error && history.length === 0 && (
         <div className="empty-state">
-          <div className="empty-icon">📭</div>
+          <div className="empty-icon">No data</div>
           <h3>Chưa có lịch sử chẩn đoán</h3>
-          <p>Bắt đầu chẩn đoán bệnh cà chua ngay!</p>
+          <p>Bắt đầu một lượt chẩn đoán mới để tạo dữ liệu.</p>
           <button onClick={handleNewDiagnosis} className="btn-start">
-            🍅 Bắt Đầu Chẩn Đoán
+            Đi đến trang chẩn đoán
           </button>
         </div>
       )}
 
-      {/* History List */}
       {!loading && !error && history.length > 0 && (
         <>
           <div className="history-list">
@@ -189,24 +169,26 @@ const TomatoHistory = () => {
                     <h3>{diseaseLabelsVi[item.diseaseClass] || item.diseaseClass}</h3>
                     <p className="disease-class-en">{item.diseaseClass}</p>
                   </div>
-                  <div 
-                    className="confidence-badge"
-                    style={{ backgroundColor: getConfidenceColor(item.confidence) }}
-                  >
+                  <div className="confidence-badge" style={{ backgroundColor: getConfidenceColor(item.confidence) }}>
                     {item.confidence.toFixed(1)}%
                   </div>
                 </div>
 
                 <div className="history-item-body">
                   <div className="info-row">
-                    <span className="info-label">🕐 Thời gian:</span>
+                    <span className="info-label">Thời gian:</span>
                     <span className="info-value">{formatDate(item.timestamp)}</span>
                   </div>
 
-                  {item.performance && (
+                  <div className="info-row">
+                    <span className="info-label">Diagnosis ID:</span>
+                    <span className="info-value">{item._id}</span>
+                  </div>
+
+                  {item.processingTime && (
                     <div className="info-row">
-                      <span className="info-label">⚡ Thời gian xử lý:</span>
-                      <span className="info-value">{item.performance.total_time_ms}ms</span>
+                      <span className="info-label">Xử lý:</span>
+                      <span className="info-value">{item.processingTime}ms</span>
                     </div>
                   )}
 
@@ -214,47 +196,43 @@ const TomatoHistory = () => {
                     <div className="top3-preview">
                       <span className="info-label">Top 3:</span>
                       <div className="top3-list">
-                        {item.top3Predictions.map((pred, idx) => (
-                          <span key={idx} className="top3-item">
-                            {diseaseLabelsVi[pred.diseaseClass] || pred.diseaseClass} ({pred.confidence.toFixed(1)}%)
-                          </span>
-                        ))}
+                        {item.top3Predictions.map((pred, idx) => {
+                          const cls = pred.class || pred.diseaseClass;
+                          const conf = typeof pred.confidence === 'number' ? pred.confidence : 0;
+                          return (
+                            <span key={idx} className="top3-item">
+                              {(pred.nameVi || pred.name_vi || diseaseLabelsVi[cls] || cls)} ({conf.toFixed(1)}%)
+                            </span>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
                 </div>
 
                 <div className="history-item-footer">
-                  <button 
-                    onClick={() => handleViewDetail(item._id)}
-                    className="btn-view-detail"
-                  >
-                    👁️ Xem Chi Tiết
+                  <button onClick={() => handleViewDetail(item._id)} className="btn-view-detail">
+                    Xem chi tiết
                   </button>
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Pagination */}
           {totalPages > 1 && (
             <div className="pagination">
-              <button
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={page === 1}
-                className="btn-page"
-              >
-                ← Trước
+              <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="btn-page">
+                Trước
               </button>
               <span className="page-info">
                 Trang {page} / {totalPages}
               </span>
               <button
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
                 className="btn-page"
               >
-                Sau →
+                Sau
               </button>
             </div>
           )}

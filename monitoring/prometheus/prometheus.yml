@@ -1,69 +1,38 @@
-# Prometheus Configuration for Cardiac Risk Assessment System
-# Validates: Requirements 18.2, 18.4, 18.5
+# Prometheus configuration for Tomato Disease Detection.
 
 global:
-  scrape_interval: 15s # Scrape targets every 15 seconds
-  evaluation_interval: 15s # Evaluate rules every 15 seconds
+  scrape_interval: 15s
+  evaluation_interval: 15s
   external_labels:
-    cluster: 'cardiac-risk-prod'
-    environment: 'production'
+    cluster: "tomato-disease-prod"
+    environment: "production"
 
-# Alertmanager configuration
 alerting:
   alertmanagers:
     - static_configs:
         - targets:
-            - 'localhost:9093' # Alertmanager address
+            - "alertmanager:9093"
 
-# Load alert rules
 rule_files:
-  - 'alert_rules.yml'
+  - "alert_rules.yml"
 
-# Scrape configurations
 scrape_configs:
-  # ML Service metrics
-  - job_name: 'ml_service'
+  - job_name: "tomato_backend"
     static_configs:
       - targets:
-          - 'localhost:9090' # ML service metrics endpoint
+          - "backend:5000"
     scrape_interval: 15s
     scrape_timeout: 10s
-    metrics_path: '/metrics'
+    metrics_path: "/metrics"
 
-  # Backend API metrics
-  - job_name: 'backend_api'
+  - job_name: "prometheus"
     static_configs:
       - targets:
-          - 'localhost:5000' # Backend API metrics endpoint
+          - "prometheus:9090"
     scrape_interval: 15s
-    scrape_timeout: 10s
-    metrics_path: '/metrics'
 
-  # Node exporter (system metrics)
-  - job_name: 'node_exporter'
+  - job_name: "node_exporter"
     static_configs:
       - targets:
-          - 'localhost:9100' # Node exporter
+          - "node-exporter:9100"
     scrape_interval: 15s
-
-  # Prometheus itself
-  - job_name: 'prometheus'
-    static_configs:
-      - targets:
-          - 'localhost:9091' # Prometheus server
-    scrape_interval: 15s
-
-# Remote write configuration (optional - for long-term storage)
-# remote_write:
-#   - url: 'http://remote-storage:9009/api/v1/write'
-#     queue_config:
-#       capacity: 10000
-#       max_shards: 5
-#       min_shards: 1
-#       max_samples_per_send: 1000
-#       batch_send_deadline: 5s
-
-# Remote read configuration (optional - for long-term storage)
-# remote_read:
-#   - url: 'http://remote-storage:9009/api/v1/read'
-#     read_recent: true

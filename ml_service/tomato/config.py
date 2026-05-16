@@ -50,7 +50,24 @@ for directory in [DATA_DIR, DATASET_DIR, MODELS_DIR, CHECKPOINTS_DIR,
 # Disease Classes
 # ============================================================================
 
-DISEASE_CLASSES = [
+# Default class order (matches alphabetical ImageFolder order after retrain)
+# IMPORTANT: This order MUST match how ImageFolder sorts training folders
+# If class_mapping.json exists (saved during training), it will be used instead
+DISEASE_CLASSES_DEFAULT = [
+    "Bacterial_Spot",
+    "Early_Blight",
+    "Healthy",
+    "Late_Blight",
+    "Leaf_Mold",
+    "Mosaic_Virus",
+    "Septoria_Leaf_Spot",
+    "Spider_Mites",
+    "Target_Spot",
+    "Yellow_Leaf_Curl_Virus"
+]
+
+# Legacy class order (from original training with Tomato___* folder names)
+DISEASE_CLASSES_LEGACY = [
     "Bacterial_Spot",
     "Early_Blight",
     "Late_Blight",
@@ -62,6 +79,27 @@ DISEASE_CLASSES = [
     "Mosaic_Virus",
     "Healthy"
 ]
+
+# Try to load class mapping from training output
+CLASS_MAPPING_FILE = MODELS_DIR / "class_mapping.json"
+
+def _load_disease_classes():
+    """Load class order from class_mapping.json if available, else use legacy order"""
+    import json
+    if CLASS_MAPPING_FILE.exists():
+        try:
+            with open(CLASS_MAPPING_FILE, 'r') as f:
+                mapping = json.load(f)
+            classes = mapping.get('class_names', DISEASE_CLASSES_DEFAULT)
+            print(f"Loaded class order from {CLASS_MAPPING_FILE} ({len(classes)} classes)")
+            return classes
+        except Exception:
+            pass
+    # Fallback to legacy order (for current best_model.pth)
+    print("Using legacy class order (Tomato___* folder naming)")
+    return DISEASE_CLASSES_LEGACY
+
+DISEASE_CLASSES = _load_disease_classes()
 
 NUM_CLASSES = len(DISEASE_CLASSES)
 
@@ -118,7 +156,7 @@ AUGMENTATION_CONFIG = {
 # ============================================================================
 
 # Model architecture choice
-MODEL_ARCHITECTURE = "densenet121"  # Options: "densenet121", "efficientnet_b0", "resnet50"
+MODEL_ARCHITECTURE = os.getenv("MODEL_ARCHITECTURE", "densenet121")  # Options: "densenet121", "efficientnet_b0", "resnet50"
 
 # Pretrained weights
 USE_PRETRAINED = True
@@ -163,13 +201,13 @@ RANDOM_SEED = 42
 # ============================================================================
 
 # Confidence threshold for predictions
-CONFIDENCE_THRESHOLD = 0.5
+CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.5"))
 
 # Top-K predictions to return
-TOP_K = 3
+TOP_K = int(os.getenv("TOP_K", "3"))
 
 # Device configuration
-DEVICE = "cuda"  # Options: "cuda", "cpu", "auto"
+DEVICE = os.getenv("DEVICE", "auto")  # Options: "cuda", "cpu", "auto"
 
 
 # ============================================================================
@@ -199,8 +237,8 @@ HEATMAP_ALPHA = 0.6  # Overlay transparency (0.0 to 1.0) - Increased from 0.5 to
 # ============================================================================
 
 # Flask server configuration
-API_HOST = "0.0.0.0"
-API_PORT = 7000
+API_HOST = os.getenv("API_HOST", "0.0.0.0")
+API_PORT = int(os.getenv("API_PORT", "7000"))
 
 # Request timeout (in seconds)
 REQUEST_TIMEOUT = 10
@@ -214,7 +252,7 @@ MAX_CONCURRENT_REQUESTS = 5
 # ============================================================================
 
 # Log level
-LOG_LEVEL = "INFO"  # Options: "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")  # Options: "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"
 
 # Log format
 LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"

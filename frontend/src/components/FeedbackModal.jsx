@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import api from '../services/api';
 import './FeedbackModal.css';
 
 const DISEASE_OPTIONS = [
@@ -32,21 +33,13 @@ function FeedbackModal({ isOpen, onClose, diagnosisData }) {
     setSubmitStatus(null);
 
     try {
-      const response = await fetch('http://localhost:7000/api/feedback', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          image_path: diagnosisData.imagePath,
-          predicted_class: diagnosisData.predictedClass,
-          predicted_confidence: diagnosisData.confidence,
-          correct_class: correctClass,
-          user_comment: comment
-        })
+      const { data } = await api.post('/api/feedback', {
+        image_path: diagnosisData.imagePath,
+        predicted_class: diagnosisData.predictedClass,
+        predicted_confidence: diagnosisData.confidence,
+        correct_class: correctClass,
+        user_comment: comment
       });
-
-      const data = await response.json();
 
       if (data.success) {
         setSubmitStatus({

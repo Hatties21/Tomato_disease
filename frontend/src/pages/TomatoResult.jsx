@@ -1,7 +1,6 @@
-// frontend/src/pages/TomatoResult.jsx
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api from '../services/api';
 import './TomatoResult.css';
 
 const TomatoResult = () => {
@@ -12,20 +11,21 @@ const TomatoResult = () => {
   const [error, setError] = useState(null);
 
   const diseaseLabelsVi = {
-    'Bacterial_Spot': 'Đốm Vi Khuẩn',
-    'Early_Blight': 'Sương Mai Sớm',
-    'Late_Blight': 'Sương Mai Muộn',
-    'Leaf_Mold': 'Nấm Lá',
-    'Septoria_Leaf_Spot': 'Đốm Lá Septoria',
-    'Spider_Mites': 'Nhện Đỏ',
-    'Target_Spot': 'Đốm Mục Tiêu',
-    'Yellow_Leaf_Curl_Virus': 'Virus Xoăn Lá Vàng',
-    'Mosaic_Virus': 'Virus Khảm',
-    'Healthy': 'Khỏe Mạnh'
+    Bacterial_Spot: 'Đốm Vi Khuẩn',
+    Early_Blight: 'Sương Mai Sớm',
+    Late_Blight: 'Sương Mai Muộn',
+    Leaf_Mold: 'Nấm Lá',
+    Septoria_Leaf_Spot: 'Đốm Lá Septoria',
+    Spider_Mites: 'Nhện Đỏ',
+    Target_Spot: 'Đốm Mục Tiêu',
+    Yellow_Leaf_Curl_Virus: 'Virus Xoăn Lá Vàng',
+    Mosaic_Virus: 'Virus Khảm',
+    Healthy: 'Khỏe Mạnh',
   };
 
   useEffect(() => {
     fetchDiagnosis();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const fetchDiagnosis = async () => {
@@ -33,30 +33,22 @@ const TomatoResult = () => {
     setError(null);
 
     try {
-      const response = await axios.get(
-        `http://localhost:5000/api/tomato/diagnosis/${id}`
-      );
-      setDiagnosis(response.data.data); // Backend returns { success: true, data: {...} }
+      const response = await api.get(`/api/tomato/diagnosis/${id}`);
+      setDiagnosis(response.data.data);
     } catch (err) {
-      console.error('Error fetching diagnosis:', err);
-      setError(err.response?.data?.error?.message || 'Không thể tải thông tin chẩn đoán');
+      setError(err.response?.data?.error?.message || 'Không thể tải thông tin chẩn đoán.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleBack = () => {
-    navigate('/tomato-history');
-  };
-
-  const handleNewDiagnosis = () => {
-    navigate('/tomato-diagnose');
-  };
+  const handleBack = () => navigate('/tomato-history');
+  const handleNewDiagnosis = () => navigate('/tomato-diagnose');
 
   const getConfidenceColor = (confidence) => {
-    if (confidence >= 90) return '#48bb78';
-    if (confidence >= 70) return '#ecc94b';
-    return '#f56565';
+    if (confidence >= 90) return '#1f7a4d';
+    if (confidence >= 70) return '#9a6b11';
+    return '#9b2c2c';
   };
 
   const formatDate = (dateString) => {
@@ -66,15 +58,30 @@ const TomatoResult = () => {
       month: 'long',
       day: 'numeric',
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
     });
+  };
+
+  const normalizeSeverity = (value) => {
+    if (!value || value.severity === 'unknown') return null;
+
+    const affectedPercentage =
+      typeof value.affectedPercentage === 'number'
+        ? value.affectedPercentage
+        : (typeof value.affected_percentage === 'number' ? value.affected_percentage : 0);
+
+    return {
+      label: value.severityVi || value.severity_vi || value.severityEn || value.severity_en || value.severity,
+      color: value.severityColor || value.severity_color || '#6b7280',
+      affectedPercentage: Math.max(0, Math.min(100, affectedPercentage)),
+    };
   };
 
   if (loading) {
     return (
       <div className="tomato-result-container">
         <div className="loading-state">
-          <div className="spinner"></div>
+          <div className="spinner" />
           <p>Đang tải thông tin chẩn đoán...</p>
         </div>
       </div>
@@ -85,14 +92,14 @@ const TomatoResult = () => {
     return (
       <div className="tomato-result-container">
         <div className="error-state">
-          <h2>❌ Lỗi</h2>
+          <h2>Không thể tải dữ liệu</h2>
           <p>{error}</p>
           <div className="error-actions">
             <button onClick={fetchDiagnosis} className="btn-retry">
-              🔄 Thử Lại
+              Thử lại
             </button>
             <button onClick={handleBack} className="btn-back">
-              ← Quay Lại
+              Quay lại
             </button>
           </div>
         </div>
@@ -104,40 +111,34 @@ const TomatoResult = () => {
     return (
       <div className="tomato-result-container">
         <div className="empty-state">
-          <h2>📭 Không tìm thấy</h2>
-          <p>Không tìm thấy thông tin chẩn đoán</p>
+          <h2>Không tìm thấy kết quả</h2>
+          <p>Không có bản ghi phù hợp với ID được yêu cầu.</p>
           <button onClick={handleBack} className="btn-back">
-            ← Quay Lại
+            Quay lại
           </button>
         </div>
       </div>
     );
   }
 
+  const severity = normalizeSeverity(diagnosis.severity);
+
   return (
     <div className="tomato-result-container">
-      {/* Header */}
       <div className="result-header">
         <button onClick={handleBack} className="btn-back-header">
-          ← Quay lại lịch sử
+          Quay lại lịch sử
         </button>
-        <h1>📊 Chi Tiết Chẩn Đoán</h1>
+        <h1>Chi Tiết Chẩn Đoán</h1>
       </div>
 
-      {/* Main Diagnosis Card */}
-      <div 
-        className="main-diagnosis-card"
-        style={{ borderLeftColor: getConfidenceColor(diagnosis.confidence) }}
-      >
+      <div className="main-diagnosis-card" style={{ borderLeftColor: getConfidenceColor(diagnosis.confidence) }}>
         <div className="diagnosis-header">
           <div className="disease-name">
             <h2>{diseaseLabelsVi[diagnosis.diseaseClass] || diagnosis.diseaseClass}</h2>
             <p className="disease-class-en">{diagnosis.diseaseClass}</p>
           </div>
-          <div 
-            className="confidence-badge-large"
-            style={{ backgroundColor: getConfidenceColor(diagnosis.confidence) }}
-          >
+          <div className="confidence-badge-large" style={{ backgroundColor: getConfidenceColor(diagnosis.confidence) }}>
             <div className="confidence-value">{diagnosis.confidence.toFixed(1)}%</div>
             <div className="confidence-label">Độ tin cậy</div>
           </div>
@@ -145,119 +146,127 @@ const TomatoResult = () => {
 
         <div className="diagnosis-meta">
           <div className="meta-item">
-            <span className="meta-icon">🕐</span>
             <div>
               <div className="meta-label">Thời gian chẩn đoán</div>
               <div className="meta-value">{formatDate(diagnosis.timestamp)}</div>
             </div>
           </div>
-
           <div className="meta-item">
-            <span className="meta-icon">👤</span>
             <div>
               <div className="meta-label">User ID</div>
               <div className="meta-value">{diagnosis.userId}</div>
             </div>
           </div>
-
-          {diagnosis.performance && (
+          {diagnosis.processingTime && (
             <div className="meta-item">
-              <span className="meta-icon">⚡</span>
               <div>
                 <div className="meta-label">Thời gian xử lý</div>
-                <div className="meta-value">{diagnosis.performance.total_time_ms}ms</div>
+                <div className="meta-value">{diagnosis.processingTime}ms</div>
               </div>
             </div>
           )}
         </div>
       </div>
 
-      {/* Top 3 Predictions */}
-      {diagnosis.top3Predictions && diagnosis.top3Predictions.length > 0 && (
-        <div className="predictions-card">
-          <h3>📊 Top 3 Dự Đoán</h3>
-          <div className="predictions-grid">
-            {diagnosis.top3Predictions.map((pred, index) => (
-              <div key={index} className="prediction-card">
-                <div className="prediction-rank">#{index + 1}</div>
-                <div className="prediction-content">
-                  <h4>{diseaseLabelsVi[pred.diseaseClass] || pred.diseaseClass}</h4>
-                  <p className="prediction-class-en">{pred.diseaseClass}</p>
-                  <div className="prediction-confidence-bar">
-                    <div 
-                      className="confidence-fill"
-                      style={{ 
-                        width: `${pred.confidence}%`,
-                        backgroundColor: getConfidenceColor(pred.confidence)
-                      }}
-                    ></div>
-                  </div>
-                  <div className="prediction-confidence-text">
-                    {pred.confidence.toFixed(1)}%
-                  </div>
-                </div>
-              </div>
-            ))}
+      {severity && (
+        <div className="severity-card">
+          <div className="severity-card-header">
+            <div>
+              <h3>Muc do benh</h3>
+              <p>Uoc tinh tu Grad-CAM tren vung la bi anh huong.</p>
+            </div>
+            <span className="severity-pill" style={{ backgroundColor: severity.color }}>
+              {severity.label}
+            </span>
+          </div>
+          <div className="severity-meter">
+            <div
+              className="severity-meter-fill"
+              style={{ width: `${severity.affectedPercentage}%`, backgroundColor: severity.color }}
+            />
+          </div>
+          <div className="severity-card-footer">
+            <span>Vung anh huong</span>
+            <strong>{severity.affectedPercentage.toFixed(1)}%</strong>
           </div>
         </div>
       )}
 
-      {/* Heatmap / Overlay */}
+      {diagnosis.top3Predictions && diagnosis.top3Predictions.length > 0 && (
+        <div className="predictions-card">
+          <h3>Top 3 Dự Đoán</h3>
+          <div className="predictions-grid">
+            {diagnosis.top3Predictions.map((pred, index) => {
+              const cls = pred.class || pred.diseaseClass;
+              const conf = typeof pred.confidence === 'number' ? pred.confidence : 0;
+              return (
+                <div key={index} className="prediction-card">
+                  <div className="prediction-rank">#{index + 1}</div>
+                  <div className="prediction-content">
+                    <h4>{pred.nameVi || pred.name_vi || diseaseLabelsVi[cls] || cls}</h4>
+                    <p className="prediction-class-en">{pred.nameEn || pred.name_en || cls}</p>
+                    <div className="prediction-confidence-bar">
+                      <div
+                        className="confidence-fill"
+                        style={{ width: `${conf}%`, backgroundColor: getConfidenceColor(conf) }}
+                      />
+                    </div>
+                    <div className="prediction-confidence-text">{conf.toFixed(1)}%</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {(diagnosis.overlayImagePath || diagnosis.heatmapImagePath) && (
         <div className="heatmap-card">
-          <h3>🔥 Grad-CAM Overlay</h3>
+          <h3>Grad-CAM Overlay</h3>
           <p className="heatmap-description">
-            Ảnh gốc được phủ lớp heatmap để hiển thị vùng trên lá mà AI tập trung khi đưa ra chẩn đoán.
-            Vùng màu đỏ/vàng là vùng quan trọng nhất.
+            Vùng màu đỏ và vàng thể hiện khu vực mô hình tập trung nhiều nhất khi đưa ra dự đoán.
           </p>
           <div className="heatmap-image">
-            <img 
-              src={`http://localhost:5000${diagnosis.overlayImagePath || diagnosis.heatmapImagePath}`} 
+            <img
+              src={`${api.defaults.baseURL}${diagnosis.overlayImagePath || diagnosis.heatmapImagePath}`}
               alt="Grad-CAM Overlay"
               onError={(e) => {
                 e.target.style.display = 'none';
-                e.target.nextSibling.style.display = 'block';
+                const sibling = e.target.nextSibling;
+                if (sibling) sibling.style.display = 'block';
               }}
             />
             <div className="image-error" style={{ display: 'none' }}>
-              ⚠️ Không thể tải overlay
+              Không thể tải overlay.
             </div>
           </div>
         </div>
       )}
 
-      {/* Recommendation */}
       {diagnosis.recommendation && (
         <div className="recommendation-card">
-          <h3>💊 Khuyến Nghị Điều Trị</h3>
-          
+          <h3>Khuyến Nghị Điều Trị</h3>
+
           <div className="recommendation-grid">
             <div className="recommendation-item">
-              <div className="recommendation-icon">🔍</div>
               <div className="recommendation-content">
                 <h4>Triệu Chứng</h4>
                 <p>{diagnosis.recommendation.symptoms}</p>
               </div>
             </div>
-
             <div className="recommendation-item">
-              <div className="recommendation-icon">🦠</div>
               <div className="recommendation-content">
                 <h4>Nguyên Nhân</h4>
                 <p>{diagnosis.recommendation.cause}</p>
               </div>
             </div>
-
             <div className="recommendation-item">
-              <div className="recommendation-icon">💉</div>
               <div className="recommendation-content">
                 <h4>Cách Điều Trị</h4>
                 <p>{diagnosis.recommendation.treatment}</p>
               </div>
             </div>
-
             <div className="recommendation-item">
-              <div className="recommendation-icon">🛡️</div>
               <div className="recommendation-content">
                 <h4>Phòng Ngừa</h4>
                 <p>{diagnosis.recommendation.prevention}</p>
@@ -267,13 +276,12 @@ const TomatoResult = () => {
         </div>
       )}
 
-      {/* Actions */}
       <div className="result-actions">
         <button onClick={handleNewDiagnosis} className="btn-new-diagnosis">
-          🍅 Chẩn Đoán Mới
+          Chẩn đoán mới
         </button>
         <button onClick={handleBack} className="btn-back-action">
-          📋 Xem Lịch Sử
+          Về lịch sử
         </button>
       </div>
     </div>

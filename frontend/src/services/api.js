@@ -7,18 +7,10 @@
 import axios from 'axios';
 
 /** Xác định baseURL theo môi trường chạy */
-function resolveBaseURL() {
+export function resolveBaseURL() {
   // Ưu tiên: biến global (có thể set lúc runtime trong index.html)
   const fromGlobal =
     typeof window !== 'undefined' ? window.__API_BASE_URL__ : undefined;
-
-  // Vite: import.meta.env.VITE_API_URL
-  const fromVite =
-    typeof import.meta !== 'undefined' &&
-    import.meta.env &&
-    import.meta.env.VITE_API_URL
-      ? import.meta.env.VITE_API_URL
-      : undefined;
 
   // CRA / Next: REACT_APP_API_URL / NEXT_PUBLIC_API_URL
   const fromProcess =
@@ -26,7 +18,7 @@ function resolveBaseURL() {
       ? process.env.REACT_APP_API_URL || process.env.NEXT_PUBLIC_API_URL
       : undefined;
 
-  const envBase = fromGlobal || fromVite || fromProcess;
+  const envBase = fromGlobal || fromProcess;
   if (envBase) return envBase;
 
   // Fallback:

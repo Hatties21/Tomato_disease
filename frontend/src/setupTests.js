@@ -4,37 +4,41 @@
 // learn more: https://github.com/testing-library/jest-dom
 import '@testing-library/jest-dom';
 
-// Mock cornerstone libraries for testing
-jest.mock('cornerstone-core', () => ({
-  enable: jest.fn(),
-  disable: jest.fn(),
-  loadImage: jest.fn(() => Promise.resolve({ imageId: 'test' })),
-  displayImage: jest.fn(),
-}));
+const mockCanvasContext = {
+  fillStyle: '',
+  filter: 'none',
+  globalAlpha: 1,
+  globalCompositeOperation: 'source-over',
+  clearRect: () => {},
+  drawImage: () => {},
+  fillRect: () => {},
+  getImageData: (x = 0, y = 0, width = 1, height = 1) => ({
+    data: new Uint8ClampedArray(Math.max(width * height * 4, 4)),
+    width,
+    height,
+  }),
+  putImageData: () => {},
+};
 
-jest.mock('cornerstone-wado-image-loader', () => ({
-  external: {
-    cornerstone: null,
-    dicomParser: null,
-  },
-}));
+Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+  configurable: true,
+  value: () => mockCanvasContext,
+});
 
-jest.mock('dicom-parser', () => ({}));
+Object.defineProperty(HTMLCanvasElement.prototype, 'toDataURL', {
+  configurable: true,
+  value: () => 'data:image/png;base64,test',
+});
 
-// Mock Chart.js for testing
-jest.mock('chart.js', () => ({
-  Chart: jest.fn(),
-  CategoryScale: jest.fn(),
-  LinearScale: jest.fn(),
-  PointElement: jest.fn(),
-  LineElement: jest.fn(),
-  Title: jest.fn(),
-  Tooltip: jest.fn(),
-  Legend: jest.fn(),
-  register: jest.fn(),
-}));
-
-// Mock react-chartjs-2
-jest.mock('react-chartjs-2', () => ({
-  Line: () => <div>Chart</div>,
+jest.mock('axios', () => ({
+  create: () => ({
+    defaults: { baseURL: 'http://localhost:5000' },
+    get: jest.fn(),
+    post: jest.fn(),
+    interceptors: {
+      response: {
+        use: jest.fn(),
+      },
+    },
+  }),
 }));

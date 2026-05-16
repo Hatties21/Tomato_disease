@@ -337,8 +337,20 @@ def classify():
                 heatmap_path = heatmap_result.get("heatmap_path")
                 overlay_path = heatmap_result.get("overlay_path")
                 
+                # Step 3.5: Estimate disease severity from heatmap
+                try:
+                    from severity_estimator import estimate_severity
+                    heatmap = heatmap_result.get("heatmap")
+                    leaf_mask = heatmap_result.get("leaf_mask")  # Only from leaf_masked_gradcam
+                    severity_result = estimate_severity(heatmap, leaf_mask)
+                    logger.info(f"Severity: {severity_result['severity_vi']} ({severity_result['affected_percentage']}% affected)")
+                except Exception as severity_error:
+                    logger.warning(f"Severity estimation failed (non-critical): {str(severity_error)}")
+                    severity_result = None
+                
             except Exception as heatmap_error:
                 logger.warning(f"Grad-CAM generation failed (non-critical): {str(heatmap_error)}")
+                severity_result = None
                 # Continue without heatmap - graceful degradation
             
             # Step 4: Get recommendation
@@ -413,7 +425,17 @@ def classify():
                     "action": quality_check.get("action", "ACCEPT"),
                     "issues": quality_check.get("issues", [])
                 },
-                "calibration": classification_result.get("calibration", {})
+                "calibration": classification_result.get("calibration", {}),
+                # Severity estimation from heatmap
+                "severity": severity_result if severity_result else {
+                    "severity": "unknown",
+                    "severity_vi": "Chưa xác định",
+                    "severity_en": "Unknown",
+                    "severity_level": -1,
+                    "affected_percentage": 0.0,
+                    "max_activation": 0.0,
+                    "mean_activation": 0.0
+                }
             }
             
             # Add heatmap paths if available

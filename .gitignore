@@ -76,6 +76,16 @@ colab_upload/
 # Pytest cache
 .pytest_cache/
 
+# Local tomato ML artifacts
+ml_service/tomato/data/*
+!ml_service/tomato/data/
+!ml_service/tomato/data/recommendations.json
+!ml_service/tomato/data/dataset_manifest.json
+ml_service/tomato/models/
+ml_service/tomato/test_images/
+ml_service/tomato/cropped_*.jpg
+ml_service/tomato/*comparison.png
+
 antigravity
 docs
 .kiro

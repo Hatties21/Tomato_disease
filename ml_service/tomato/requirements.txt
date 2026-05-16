@@ -10,9 +10,8 @@ tqdm>=4.65.0
 pillow>=10.0.0
 opencv-python>=4.8.0
 
-# Grad-CAM for Explainability
-grad-cam>=1.4.8
-# Alternative: pytorch-grad-cam>=1.4.8
+# Grad-CAM for Explainability (pytorch-grad-cam library)
+grad-cam>=1.5.0
 
 # Flask API
 flask>=3.0.0

@@ -1,0 +1,102 @@
+{
+  "Bacterial_Spot": {
+    "nameVi": "Đốm vi khuẩn",
+    "nameEn": "Bacterial Spot",
+    "name_vi": "Đốm vi khuẩn",
+    "name_en": "Bacterial Spot",
+    "symptoms": "Xuất hiện các đốm nhỏ màu nâu đen trên lá, thân hoặc quả; quanh đốm có thể có viền vàng, lá vàng và rụng sớm.",
+    "cause": "Thường do vi khuẩn Xanthomonas spp. gây ra, lây lan qua nước mưa, tưới phun, dụng cụ làm vườn và vật liệu giống nhiễm bệnh.",
+    "treatment": "Cắt bỏ bộ phận bị bệnh, tránh làm việc khi cây ướt, phun chế phẩm gốc đồng theo hướng dẫn trên nhãn và giảm tưới phun lên tán lá.",
+    "prevention": "Dùng giống sạch bệnh, luân canh 2-3 năm, khử trùng dụng cụ, trồng thoáng và dùng tưới nhỏ giọt để hạn chế nước bắn lên lá."
+  },
+  "Early_Blight": {
+    "nameVi": "Bệnh héo sớm",
+    "nameEn": "Early Blight",
+    "name_vi": "Bệnh héo sớm",
+    "name_en": "Early Blight",
+    "symptoms": "Đốm tròn màu nâu có vòng đồng tâm trên lá già, lá vàng rụng từ dưới lên; thân và quả có thể có vết lõm màu nâu đen.",
+    "cause": "Do nấm Alternaria solani, phát triển mạnh trong điều kiện ẩm và ấm áp, đặc biệt khi cây suy yếu hoặc thiếu dinh dưỡng.",
+    "treatment": "Loại bỏ lá bệnh, cải thiện thông gió, bón phân cân đối và phun thuốc nấm phù hợp như mancozeb, chlorothalonil hoặc nhóm strobilurin theo khuyến cáo địa phương.",
+    "prevention": "Dọn tàn dư sau thu hoạch, luân canh, tưới gốc, phủ gốc tránh đất bắn lên lá và duy trì khoảng cách trồng hợp lý."
+  },
+  "Healthy": {
+    "nameVi": "Khỏe mạnh",
+    "nameEn": "Healthy",
+    "name_vi": "Khỏe mạnh",
+    "name_en": "Healthy",
+    "symptoms": "Lá xanh đều, không có đốm bất thường, không xoăn vàng rõ rệt, cây sinh trưởng bình thường.",
+    "cause": "Không phát hiện dấu hiệu bệnh trong nhóm bệnh hệ thống hỗ trợ.",
+    "treatment": "Không cần điều trị. Tiếp tục chăm sóc, theo dõi định kỳ và chụp thêm ảnh nếu cây có dấu hiệu mới.",
+    "prevention": "Duy trì tưới nước hợp lý, bón phân cân đối, vệ sinh vườn, kiểm tra mặt dưới lá và quản lý sâu hại từ sớm."
+  },
+  "Late_Blight": {
+    "nameVi": "Bệnh héo muộn",
+    "nameEn": "Late Blight",
+    "name_vi": "Bệnh héo muộn",
+    "name_en": "Late Blight",
+    "symptoms": "Vết xanh xám đến nâu đen lan nhanh trên lá, mặt dưới lá có thể có lớp nấm trắng khi ẩm; quả có vết nâu cứng và thối nhanh.",
+    "cause": "Do Phytophthora infestans, bùng phát nhanh trong điều kiện mát, ẩm, có sương hoặc mưa liên tục.",
+    "treatment": "Cách ly và tiêu hủy cây nhiễm nặng, giảm ẩm tán lá, phun thuốc đặc trị oomycete như metalaxyl, dimethomorph hoặc cymoxanil theo hướng dẫn kỹ thuật.",
+    "prevention": "Theo dõi thời tiết, trồng thoáng, tránh trồng gần khoai tây, dùng giống kháng nếu có và phun phòng trong mùa có nguy cơ cao."
+  },
+  "Leaf_Mold": {
+    "nameVi": "Nấm lá",
+    "nameEn": "Leaf Mold",
+    "name_vi": "Nấm lá",
+    "name_en": "Leaf Mold",
+    "symptoms": "Mặt trên lá có mảng vàng nhạt, mặt dưới có lớp mốc xám đến nâu như nhung; lá cuốn, khô và rụng.",
+    "cause": "Do nấm Passalora fulva, phát triển khi độ ẩm cao, thông gió kém, thường gặp trong nhà kính hoặc nhà lưới.",
+    "treatment": "Cắt bỏ lá bệnh, tăng thông gió, giảm độ ẩm và phun thuốc nấm phù hợp như chlorothalonil, mancozeb hoặc difenoconazole theo nhãn thuốc.",
+    "prevention": "Giữ độ ẩm thấp hơn ngưỡng nguy cơ, tưới buổi sáng, tỉa cành định kỳ, trồng thưa vừa phải và khử trùng nhà kính giữa các vụ."
+  },
+  "Mosaic_Virus": {
+    "nameVi": "Virus khảm lá",
+    "nameEn": "Tomato Mosaic Virus",
+    "name_vi": "Virus khảm lá",
+    "name_en": "Tomato Mosaic Virus",
+    "symptoms": "Lá có hoa văn xanh đậm và xanh nhạt xen kẽ, lá biến dạng hoặc nhăn nhéo, cây sinh trưởng kém; quả có thể loang màu.",
+    "cause": "Do virus khảm cà chua/thuốc lá, lây lan qua tiếp xúc, dụng cụ, tay, hạt giống hoặc tàn dư cây nhiễm.",
+    "treatment": "Không có thuốc chữa virus. Nhổ bỏ cây nhiễm nặng, khử trùng dụng cụ bằng cồn 70% hoặc dung dịch tẩy pha loãng và rửa tay trước khi chạm cây.",
+    "prevention": "Dùng hạt giống sạch bệnh, giống kháng nếu có, không hút thuốc khi làm vườn, loại bỏ cỏ dại họ cà và luân canh 2-3 năm."
+  },
+  "Septoria_Leaf_Spot": {
+    "nameVi": "Đốm lá Septoria",
+    "nameEn": "Septoria Leaf Spot",
+    "name_vi": "Đốm lá Septoria",
+    "name_en": "Septoria Leaf Spot",
+    "symptoms": "Nhiều đốm tròn nhỏ màu xám có viền đen trên lá, giữa đốm có chấm đen nhỏ; lá vàng và rụng từ phần dưới cây.",
+    "cause": "Do nấm Septoria lycopersici, tồn tại trên tàn dư thực vật và lây lan qua nước bắn, tưới phun, mưa và dụng cụ.",
+    "treatment": "Cắt bỏ lá bệnh, tránh tưới phun, cải thiện thông gió và phun thuốc nấm như chlorothalonil, mancozeb hoặc chế phẩm gốc đồng theo hướng dẫn.",
+    "prevention": "Dọn sạch tàn dư, phủ gốc, luân canh với cây không thuộc họ cà, đặt giàn để lá không chạm đất và trồng với khoảng cách hợp lý."
+  },
+  "Spider_Mites": {
+    "nameVi": "Nhện đỏ",
+    "nameEn": "Spider Mites",
+    "name_vi": "Nhện đỏ",
+    "name_en": "Spider Mites",
+    "symptoms": "Lá có chấm vàng li ti, mặt dưới lá có mạng tơ mỏng, lá khô, cuốn và rụng; cây suy yếu trong thời tiết khô nóng.",
+    "cause": "Do nhện đỏ hai chấm Tetranychus urticae, phát triển nhanh khi nóng khô và có thể lây lan qua gió, cây giống, quần áo hoặc dụng cụ.",
+    "treatment": "Rửa mặt dưới lá bằng nước mạnh, cắt bỏ lá nặng, dùng dầu neem hoặc thuốc trừ nhện như abamectin/spiromesifen theo nhãn và luân phiên hoạt chất.",
+    "prevention": "Giữ ẩm hợp lý, bảo vệ thiên địch, kiểm tra mặt dưới lá định kỳ, tránh bón thừa đạm và loại bỏ cỏ dại quanh vườn."
+  },
+  "Target_Spot": {
+    "nameVi": "Đốm mục tiêu",
+    "nameEn": "Target Spot",
+    "name_vi": "Đốm mục tiêu",
+    "name_en": "Target Spot",
+    "symptoms": "Đốm tròn màu nâu có vòng đồng tâm rõ trên lá, thân hoặc quả; lá vàng rụng và quả có vết lõm làm giảm chất lượng.",
+    "cause": "Do nấm Corynespora cassiicola, phát triển trong điều kiện ẩm ấm, lây lan qua mưa, tưới phun, gió và tàn dư cây bệnh.",
+    "treatment": "Loại bỏ lá/quả bệnh, giảm ẩm, cải thiện thoát nước và phun thuốc nấm như azoxystrobin, chlorothalonil hoặc difenoconazole theo hướng dẫn.",
+    "prevention": "Luân canh, dọn tàn dư, trồng thoáng, tưới nhỏ giọt, phủ gốc và bón phân cân đối để tránh cây quá non yếu."
+  },
+  "Yellow_Leaf_Curl_Virus": {
+    "nameVi": "Virus xoăn lá vàng",
+    "nameEn": "Tomato Yellow Leaf Curl Virus",
+    "name_vi": "Virus xoăn lá vàng",
+    "name_en": "Tomato Yellow Leaf Curl Virus",
+    "symptoms": "Lá non xoăn và vàng, lá nhỏ dày giòn, cây còi cọc, hoa rụng nhiều và ít đậu quả.",
+    "cause": "Do TYLCV, chủ yếu lây truyền qua ruồi trắng Bemisia tabaci trong điều kiện nóng khô.",
+    "treatment": "Không có thuốc chữa virus. Nhổ bỏ cây nhiễm nặng, kiểm soát ruồi trắng bằng bẫy dính vàng, lưới chắn côn trùng và thuốc phù hợp theo khuyến cáo.",
+    "prevention": "Dùng giống kháng nếu có, cây con sạch bệnh, lưới chống côn trùng, quản lý cỏ dại và kiểm soát ruồi trắng ngay từ giai đoạn cây con."
+  }
+}

@@ -52,7 +52,7 @@ const consoleFormat = winston.format.combine(
 const logger = winston.createLogger({
   level: process.env.LOG_LEVEL || 'info',
   format: logFormat,
-  defaultMeta: { service: 'cardiac-risk-backend' },
+  defaultMeta: { service: 'tomato-disease-backend' },
   transports: [
     // Write all logs to combined.log
     new winston.transports.File({
@@ -125,15 +125,15 @@ function logApiRequest(req, res, responseTime) {
 /**
  * Log prediction request
  * 
- * @param {string} patientId - Patient ID (hashed)
+ * @param {string} userId - User ID
  * @param {Array<string>} modalities - List of modalities used
  * @param {string} fusionMode - Fusion mode (ensemble/late_fusion)
  * @param {string} requestId - Unique request ID
  */
-function logPredictionRequest(patientId, modalities, fusionMode, requestId) {
+function logPredictionRequest(userId, modalities, fusionMode, requestId) {
   logger.info('Prediction request', {
     event_type: 'prediction_request',
-    patient_id: patientId,
+    user_id: userId,
     modalities: modalities,
     fusion_mode: fusionMode,
     request_id: requestId,
@@ -144,7 +144,7 @@ function logPredictionRequest(patientId, modalities, fusionMode, requestId) {
 /**
  * Log prediction result
  * 
- * @param {string} patientId - Patient ID (hashed)
+ * @param {string} userId - User ID
  * @param {number} riskScore - Risk score (0-100)
  * @param {string} riskCategory - Risk category
  * @param {Array<string>} modalitiesUsed - Modalities used
@@ -153,7 +153,7 @@ function logPredictionRequest(patientId, modalities, fusionMode, requestId) {
  * @param {string} requestId - Unique request ID
  */
 function logPredictionResult(
-  patientId,
+  userId,
   riskScore,
   riskCategory,
   modalitiesUsed,
@@ -163,7 +163,7 @@ function logPredictionResult(
 ) {
   logger.info('Prediction result', {
     event_type: 'prediction_result',
-    patient_id: patientId,
+    user_id: userId,
     risk_score: riskScore,
     risk_category: riskCategory,
     modalities_used: modalitiesUsed,

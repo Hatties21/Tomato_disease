@@ -1,153 +1,79 @@
-# Alertmanager Configuration
-# Validates: Requirements 18.5
-#
-# Configures alert routing and notification channels
+# Alertmanager configuration for Tomato Disease Detection.
 
 global:
   resolve_timeout: 5m
-  # SMTP configuration for email alerts
-  smtp_smarthost: 'smtp.gmail.com:587'
-  smtp_from: 'alerts@cardiac-risk.com'
-  smtp_auth_username: 'alerts@cardiac-risk.com'
-  smtp_auth_password: 'your-password-here'
+  smtp_smarthost: "smtp.gmail.com:587"
+  smtp_from: "alerts@tomato-disease.local"
+  smtp_auth_username: "alerts@tomato-disease.local"
+  smtp_auth_password: "replace-me"
   smtp_require_tls: true
 
-# Templates for alert notifications
 templates:
-  - '/etc/alertmanager/templates/*.tmpl'
+  - "/etc/alertmanager/templates/*.tmpl"
 
-# Route configuration
 route:
-  # Default receiver
-  receiver: 'default'
-  
-  # Group alerts by these labels
-  group_by: ['alertname', 'cluster', 'service']
-  
-  # Wait time before sending initial notification
+  receiver: "default"
+  group_by: ["alertname", "cluster", "service"]
   group_wait: 10s
-  
-  # Wait time before sending notification about new alerts in group
   group_interval: 10s
-  
-  # Wait time before re-sending notification
   repeat_interval: 12h
-  
-  # Child routes
   routes:
-    # Critical alerts - immediate notification
     - match:
         severity: critical
-      receiver: 'critical-alerts'
+      receiver: "critical-alerts"
       group_wait: 10s
       group_interval: 5m
       repeat_interval: 4h
       continue: true
-    
-    # Warning alerts - less urgent
     - match:
         severity: warning
-      receiver: 'warning-alerts'
+      receiver: "warning-alerts"
       group_wait: 30s
       group_interval: 10m
       repeat_interval: 12h
-    
-    # Info alerts - low priority
-    - match:
-        severity: info
-      receiver: 'info-alerts'
-      group_wait: 1m
-      group_interval: 30m
-      repeat_interval: 24h
 
-# Inhibition rules - suppress certain alerts when others are firing
 inhibit_rules:
-  # Suppress warning if critical alert is firing
   - source_match:
-      severity: 'critical'
+      severity: "critical"
     target_match:
-      severity: 'warning'
-    equal: ['alertname', 'cluster', 'service']
-  
-  # Suppress info if warning is firing
-  - source_match:
-      severity: 'warning'
-    target_match:
-      severity: 'info'
-    equal: ['alertname', 'cluster', 'service']
+      severity: "warning"
+    equal: ["alertname", "cluster", "service"]
 
-# Receivers - notification channels
 receivers:
-  # Default receiver
-  - name: 'default'
+  - name: "default"
     email_configs:
-      - to: 'team@cardiac-risk.com'
+      - to: "team@tomato-disease.local"
         headers:
-          Subject: '[Cardiac Risk] Alert: {{ .GroupLabels.alertname }}'
+          Subject: "[Tomato Disease] Alert: {{ .GroupLabels.alertname }}"
         html: |
           <h2>Alert: {{ .GroupLabels.alertname }}</h2>
           <p><strong>Severity:</strong> {{ .CommonLabels.severity }}</p>
           <p><strong>Summary:</strong> {{ .CommonAnnotations.summary }}</p>
           <p><strong>Description:</strong> {{ .CommonAnnotations.description }}</p>
           <p><strong>Action:</strong> {{ .CommonAnnotations.action }}</p>
-          <p><strong>Time:</strong> {{ .StartsAt }}</p>
-  
-  # Critical alerts - multiple channels
-  - name: 'critical-alerts'
+
+  - name: "critical-alerts"
     email_configs:
-      - to: 'oncall@cardiac-risk.com'
+      - to: "oncall@tomato-disease.local"
         headers:
-          Subject: '🔴 [CRITICAL] {{ .GroupLabels.alertname }}'
+          Subject: "[CRITICAL] {{ .GroupLabels.alertname }}"
         html: |
-          <h1 style="color: red;">🔴 CRITICAL ALERT</h1>
+          <h1 style="color: red;">CRITICAL ALERT</h1>
           <h2>{{ .GroupLabels.alertname }}</h2>
           <p><strong>Component:</strong> {{ .CommonLabels.component }}</p>
           <p><strong>Summary:</strong> {{ .CommonAnnotations.summary }}</p>
           <p><strong>Description:</strong> {{ .CommonAnnotations.description }}</p>
           <p><strong>Action Required:</strong> {{ .CommonAnnotations.action }}</p>
-          <p><strong>Started:</strong> {{ .StartsAt }}</p>
-          <hr>
-          <p><em>This is a critical alert requiring immediate attention.</em></p>
-    
-    # Slack webhook (configure your webhook URL)
-    # slack_configs:
-    #   - api_url: 'https://hooks.slack.com/services/YOUR/WEBHOOK/URL'
-    #     channel: '#critical-alerts'
-    #     title: '🔴 CRITICAL: {{ .GroupLabels.alertname }}'
-    #     text: |
-    #       *Summary:* {{ .CommonAnnotations.summary }}
-    #       *Description:* {{ .CommonAnnotations.description }}
-    #       *Action:* {{ .CommonAnnotations.action }}
-    
-    # PagerDuty integration (configure your integration key)
-    # pagerduty_configs:
-    #   - service_key: 'YOUR_PAGERDUTY_SERVICE_KEY'
-    #     description: '{{ .CommonAnnotations.summary }}'
-  
-  # Warning alerts
-  - name: 'warning-alerts'
+
+  - name: "warning-alerts"
     email_configs:
-      - to: 'team@cardiac-risk.com'
+      - to: "team@tomato-disease.local"
         headers:
-          Subject: '⚠️ [WARNING] {{ .GroupLabels.alertname }}'
+          Subject: "[WARNING] {{ .GroupLabels.alertname }}"
         html: |
-          <h2 style="color: orange;">⚠️ WARNING</h2>
+          <h2 style="color: orange;">WARNING</h2>
           <h3>{{ .GroupLabels.alertname }}</h3>
           <p><strong>Component:</strong> {{ .CommonLabels.component }}</p>
           <p><strong>Summary:</strong> {{ .CommonAnnotations.summary }}</p>
           <p><strong>Description:</strong> {{ .CommonAnnotations.description }}</p>
           <p><strong>Recommended Action:</strong> {{ .CommonAnnotations.action }}</p>
-          <p><strong>Started:</strong> {{ .StartsAt }}</p>
-  
-  # Info alerts
-  - name: 'info-alerts'
-    email_configs:
-      - to: 'monitoring@cardiac-risk.com'
-        headers:
-          Subject: 'ℹ️ [INFO] {{ .GroupLabels.alertname }}'
-        html: |
-          <h3>ℹ️ Information</h3>
-          <h4>{{ .GroupLabels.alertname }}</h4>
-          <p><strong>Summary:</strong> {{ .CommonAnnotations.summary }}</p>
-          <p><strong>Description:</strong> {{ .CommonAnnotations.description }}</p>
-          <p><strong>Started:</strong> {{ .StartsAt }}</p>

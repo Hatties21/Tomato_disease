@@ -65,7 +65,8 @@ app.use((req, res, next) => {
 
 const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/tomato_disease';
 
-connectDatabase(mongoUri)
+if (require.main === module) {
+  connectDatabase(mongoUri)
   .then(() => {
     logger.info('✓ MongoDB connected successfully');
   })
@@ -73,6 +74,7 @@ connectDatabase(mongoUri)
     logger.error('✗ MongoDB connection failed:', err);
     // Continue running without database (graceful degradation)
   });
+}
 
 // ========== Routes ==========
 
@@ -81,7 +83,8 @@ app.get('/health', (req, res) => {
   const dbStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
   
   res.json({
-    status: 'ok',
+    status: 'healthy',
+    state: 'ok',
     service: 'tomato-disease-backend',
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
@@ -167,7 +170,10 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
+let server = null;
+
+function startServer() {
+  server = app.listen(PORT, () => {
   console.log('='.repeat(70));
   console.log('🍅 Tomato Disease Detection Backend Server');
   console.log('='.repeat(70));
@@ -197,7 +203,14 @@ app.listen(PORT, () => {
     environment: process.env.NODE_ENV || 'development',
     database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
   });
-});
+  });
+
+  return server;
+}
+
+if (require.main === module) {
+  startServer();
+}
 
 // Graceful shutdown
 process.on('SIGTERM', () => {
@@ -219,3 +232,4 @@ process.on('SIGINT', () => {
 });
 
 module.exports = app;
+module.exports.startServer = startServer;

@@ -1,7 +1,7 @@
 /**
  * HeatmapRenderer Component
  * 
- * Renders professional medical heatmaps with smooth color gradients
+ * Renders tomato disease heatmaps with smooth color gradients
  * Features:
  * - Smooth color gradients (256+ color levels)
  * - Gaussian blur for smooth transitions
@@ -15,6 +15,17 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { getColormap, generateColorScaleLegend } from '../utils/colormaps';
 import './HeatmapRenderer.css';
+
+const canDebugLog = process.env.NODE_ENV === 'development';
+const debugLog = (...args) => {
+  if (canDebugLog) console.log(...args);
+};
+const debugWarn = (...args) => {
+  if (canDebugLog) console.warn(...args);
+};
+const debugError = (...args) => {
+  if (canDebugLog) console.error(...args);
+};
 
 const HeatmapRenderer = ({ 
   baseImage,
@@ -38,9 +49,9 @@ const HeatmapRenderer = ({
       const colormapFunc = getColormap(colormap);
       const legendDataUrl = generateColorScaleLegend(colormapFunc, 300, 30);
       setLegendUrl(legendDataUrl);
-      console.log('[HeatmapRenderer] Generated legend for colormap:', colormap);
+      debugLog('[HeatmapRenderer] Generated legend for colormap:', colormap);
     } catch (err) {
-      console.error('[HeatmapRenderer] Error generating legend:', err);
+      debugError('[HeatmapRenderer] Error generating legend:', err);
     }
   }, [colormap]);
 
@@ -49,7 +60,7 @@ const HeatmapRenderer = ({
    */
   useEffect(() => {
     if (!canvasRef.current || !baseImage || !heatmapUrl) {
-      console.warn('[HeatmapRenderer] Missing required props:', {
+      debugWarn('[HeatmapRenderer] Missing required props:', {
         canvas: !!canvasRef.current,
         baseImage: !!baseImage,
         heatmapUrl: !!heatmapUrl
@@ -63,7 +74,7 @@ const HeatmapRenderer = ({
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
 
-    console.log('[HeatmapRenderer] Loading heatmap:', {
+    debugLog('[HeatmapRenderer] Loading heatmap:', {
       baseImage,
       heatmapUrl,
       opacity,
@@ -76,7 +87,7 @@ const HeatmapRenderer = ({
     baseImg.crossOrigin = 'anonymous';
     
     baseImg.onload = () => {
-      console.log('[HeatmapRenderer] Base image loaded:', baseImg.width, 'x', baseImg.height);
+      debugLog('[HeatmapRenderer] Base image loaded:', baseImg.width, 'x', baseImg.height);
       
       // Set canvas size
       canvas.width = baseImg.width;
@@ -90,15 +101,15 @@ const HeatmapRenderer = ({
       heatmapImg.crossOrigin = 'anonymous';
       
       heatmapImg.onload = () => {
-        console.log('[HeatmapRenderer] Heatmap image loaded:', heatmapImg.width, 'x', heatmapImg.height);
+        debugLog('[HeatmapRenderer] Heatmap image loaded:', heatmapImg.width, 'x', heatmapImg.height);
         
         try {
           // Apply heatmap with blur and opacity
           applyHeatmapOverlay(ctx, heatmapImg, canvas.width, canvas.height);
           setLoading(false);
-          console.log('[HeatmapRenderer] Heatmap rendered successfully');
+          debugLog('[HeatmapRenderer] Heatmap rendered successfully');
         } catch (err) {
-          console.error('[HeatmapRenderer] Error applying heatmap:', err);
+          debugError('[HeatmapRenderer] Error applying heatmap:', err);
           setError('Failed to apply heatmap overlay');
           setLoading(false);
           if (onError) onError(err);
@@ -106,7 +117,7 @@ const HeatmapRenderer = ({
       };
 
       heatmapImg.onerror = (err) => {
-        console.error('[HeatmapRenderer] Failed to load heatmap image:', err);
+        debugError('[HeatmapRenderer] Failed to load heatmap image:', err);
         setError('Failed to load heatmap image');
         setLoading(false);
         if (onError) onError(err);
@@ -116,7 +127,7 @@ const HeatmapRenderer = ({
     };
 
     baseImg.onerror = (err) => {
-      console.error('[HeatmapRenderer] Failed to load base image:', err);
+      debugError('[HeatmapRenderer] Failed to load base image:', err);
       setError('Failed to load base image');
       setLoading(false);
       if (onError) onError(err);
@@ -144,7 +155,7 @@ const HeatmapRenderer = ({
       tempCtx.filter = `blur(${blurRadius}px)`;
       tempCtx.drawImage(tempCanvas, 0, 0);
       tempCtx.filter = 'none'; // Reset filter
-      console.log('[HeatmapRenderer] Applied Gaussian blur:', blurRadius, 'px');
+      debugLog('[HeatmapRenderer] Applied Gaussian blur:', blurRadius, 'px');
     }
 
     // Apply colormap if not using default
@@ -158,7 +169,7 @@ const HeatmapRenderer = ({
     ctx.drawImage(tempCanvas, 0, 0);
     ctx.globalAlpha = 1.0; // Reset alpha
 
-    console.log('[HeatmapRenderer] Applied heatmap overlay:', {
+    debugLog('[HeatmapRenderer] Applied heatmap overlay:', {
       opacity,
       colormap,
       blurRadius
@@ -192,7 +203,7 @@ const HeatmapRenderer = ({
     }
 
     ctx.putImageData(imageData, 0, 0);
-    console.log('[HeatmapRenderer] Applied colormap:', colormap);
+    debugLog('[HeatmapRenderer] Applied colormap:', colormap);
   };
 
   return (

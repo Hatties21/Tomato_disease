@@ -23,24 +23,13 @@ Supported Disease Classes:
 10. Healthy
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __author__ = "ML Service Team"
 
-# Disease class mapping
-DISEASE_CLASSES = [
-    "Bacterial_Spot",
-    "Early_Blight",
-    "Late_Blight",
-    "Leaf_Mold",
-    "Septoria_Leaf_Spot",
-    "Spider_Mites",
-    "Target_Spot",
-    "Yellow_Leaf_Curl_Virus",
-    "Mosaic_Virus",
-    "Healthy"
-]
+# Re-export DISEASE_CLASSES from config (loaded dynamically from class_mapping.json)
+from config import DISEASE_CLASSES
 
-# Vietnamese disease names mapping
+# Vietnamese disease names mapping (order-independent, keyed by class name)
 DISEASE_NAMES_VI = {
     "Bacterial_Spot": "Đốm vi khuẩn",
     "Early_Blight": "Bệnh héo sớm",
@@ -54,7 +43,7 @@ DISEASE_NAMES_VI = {
     "Healthy": "Khỏe mạnh"
 }
 
-# English disease names mapping
+# English disease names mapping (order-independent, keyed by class name)
 DISEASE_NAMES_EN = {
     "Bacterial_Spot": "Bacterial Spot",
     "Early_Blight": "Early Blight",

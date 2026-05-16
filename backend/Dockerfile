@@ -1,4 +1,4 @@
-# Dockerfile for Backend (Node 18)
+# Dockerfile for Tomato Backend (Node 18)
 # Validates: Requirements 16.1, 20.1
 
 FROM node:18-alpine
@@ -10,13 +10,13 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install dependencies
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 
 # Copy application code
 COPY . .
 
 # Create necessary directories
-RUN mkdir -p /app/uploads/xrays /app/uploads/heatmaps /app/uploads/annotated /app/logs
+RUN mkdir -p /app/uploads/tomato_images /app/uploads/tomato_heatmaps /app/logs
 
 # Expose port 5000
 EXPOSE 5000

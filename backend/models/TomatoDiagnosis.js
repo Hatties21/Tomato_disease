@@ -169,6 +169,48 @@ const tomatoDiagnosisSchema = new mongoose.Schema({
     treatment: String,
     prevention: String
   },
+
+  severity: {
+    severity: {
+      type: String,
+      enum: ['healthy', 'mild', 'moderate', 'severe', 'unknown'],
+      default: 'unknown'
+    },
+    severityVi: {
+      type: String,
+      default: 'Chưa xác định'
+    },
+    severityEn: {
+      type: String,
+      default: 'Unknown'
+    },
+    severityLevel: {
+      type: Number,
+      default: -1
+    },
+    severityColor: {
+      type: String,
+      default: '#6b7280'
+    },
+    affectedPercentage: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: 0
+    },
+    maxActivation: {
+      type: Number,
+      min: 0,
+      max: 1,
+      default: null
+    },
+    meanActivation: {
+      type: Number,
+      min: 0,
+      max: 1,
+      default: null
+    }
+  },
   
   // Timestamps
   timestamp: {

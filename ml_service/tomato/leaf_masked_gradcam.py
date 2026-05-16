@@ -37,18 +37,62 @@ def create_leaf_mask(image_path, method='green_detection'):
         # Convert to HSV
         hsv = cv2.cvtColor(image_array, cv2.COLOR_RGB2HSV)
         
-        # Define green color range (for leaves)
-        # Hue: 25-90 (green), Saturation: 20-255, Value: 20-255
+        # Define MULTIPLE color ranges to capture diseased leaves too
+        # Range 1: Green (healthy leaf regions)
         lower_green = np.array([25, 20, 20])
         upper_green = np.array([90, 255, 255])
+        mask_green = cv2.inRange(hsv, lower_green, upper_green)
         
-        # Create mask
-        mask = cv2.inRange(hsv, lower_green, upper_green)
+        # Range 2: Yellow-Brown (early blight, leaf mold, septoria spots)
+        lower_yellow_brown = np.array([10, 20, 40])
+        upper_yellow_brown = np.array([30, 255, 255])
+        mask_yellow_brown = cv2.inRange(hsv, lower_yellow_brown, upper_yellow_brown)
         
-        # Morphological operations to clean up mask
-        kernel = np.ones((5, 5), np.uint8)
-        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+        # Range 3: Dark brown/black spots (late blight, bacterial spot)
+        lower_dark = np.array([0, 0, 20])
+        upper_dark = np.array([180, 80, 100])
+        mask_dark = cv2.inRange(hsv, lower_dark, upper_dark)
+        
+        # Combine all masks - this captures the FULL leaf including diseased areas
+        mask = cv2.bitwise_or(mask_green, mask_yellow_brown)
+        mask = cv2.bitwise_or(mask, mask_dark)
+        
+        # Morphological operations to clean up and connect regions
+        kernel = np.ones((7, 7), np.uint8)
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=2)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
+        
+        # === FILTER OUT STEMS/BRANCHES ===
+        # Stems are thin elongated shapes; leaves are wider/rounder
+        # Use contour analysis to keep only leaf-shaped regions
+        h, w = mask.shape[:2]
+        min_leaf_area = h * w * 0.005  # Leaf must be at least 0.5% of image
+        
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        filtered_mask = np.zeros_like(mask)
+        
+        for contour in contours:
+            area = cv2.contourArea(contour)
+            if area < min_leaf_area:
+                continue  # Too small - noise or tiny stem fragment
+            
+            # Check aspect ratio and solidity to distinguish leaf from stem
+            x, y, cw, ch = cv2.boundingRect(contour)
+            aspect_ratio = max(cw, ch) / (min(cw, ch) + 1e-6)
+            hull = cv2.convexHull(contour)
+            hull_area = cv2.contourArea(hull)
+            solidity = area / (hull_area + 1e-6)
+            
+            # Stems: very elongated (aspect > 5) and low solidity
+            # Leaves: more compact (aspect < 5) or high solidity (> 0.3)
+            if aspect_ratio > 6 and solidity < 0.3:
+                continue  # This is a stem/branch, skip it
+            
+            cv2.drawContours(filtered_mask, [contour], -1, 255, -1)
+        
+        # If filtering removed everything (e.g. only stems visible), use original mask
+        if filtered_mask.sum() > 0:
+            mask = filtered_mask
         
         # Normalize to [0, 1]
         mask = mask / 255.0
