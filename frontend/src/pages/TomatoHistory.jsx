@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import './TomatoHistory.css';
 
 const TomatoHistory = () => {
   const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
   const [userId, setUserId] = useState('anonymous');
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -39,6 +41,12 @@ const TomatoHistory = () => {
     Mosaic_Virus: 'Virus Khảm',
     Healthy: 'Khỏe Mạnh',
   };
+
+  useEffect(() => {
+    if (isAuthenticated && user?._id) {
+      setUserId(user._id);
+    }
+  }, [isAuthenticated, user]);
 
   useEffect(() => {
     fetchHistory();
@@ -84,6 +92,23 @@ const TomatoHistory = () => {
     });
   };
 
+  if (!isAuthenticated) {
+    return (
+      <div className="tomato-history-container">
+        <div className="tomato-history-header">
+          <h1>Lịch Sử Chẩn Đoán</h1>
+          <p>Theo dõi các lần phân tích trước đây và xem lại kết quả chi tiết.</p>
+        </div>
+        <div className="auth-prompt">
+          <p>Vui lòng đăng nhập để xem lịch sử chẩn đoán của bạn.</p>
+          <p>Khi chưa đăng nhập, kết quả chẩn đoán sẽ không được lưu lại.</p>
+          <a href="/login" className="btn-prompt-login">Đăng nhập</a>
+          <a href="/register" className="btn-prompt-register">Đăng ký tài khoản</a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="tomato-history-container">
       <div className="tomato-history-header">
@@ -92,20 +117,6 @@ const TomatoHistory = () => {
       </div>
 
       <div className="history-controls">
-        <div className="user-input-group">
-          <label htmlFor="userId">User ID</label>
-          <input
-            type="text"
-            id="userId"
-            value={userId}
-            onChange={(e) => {
-              setUserId(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Nhập user ID"
-            className="user-id-input"
-          />
-        </div>
 
         <div className="filter-group">
           <label htmlFor="filter">Lọc theo bệnh</label>
@@ -163,15 +174,17 @@ const TomatoHistory = () => {
         <>
           <div className="history-list">
             {history.map((item) => (
-              <div key={item._id} className="history-item">
+              <div key={item._id} className="history-item slide-up">
                 <div className="history-item-header">
                   <div className="disease-info">
                     <h3>{diseaseLabelsVi[item.diseaseClass] || item.diseaseClass}</h3>
                     <p className="disease-class-en">{item.diseaseClass}</p>
                   </div>
-                  <div className="confidence-badge" style={{ backgroundColor: getConfidenceColor(item.confidence) }}>
+                  {/* Ẩn độ tin cậy
+                  <div className="confidence-badge badge-modern" style={{ backgroundColor: getConfidenceColor(item.confidence) }}>
                     {item.confidence.toFixed(1)}%
                   </div>
+                  */}
                 </div>
 
                 <div className="history-item-body">

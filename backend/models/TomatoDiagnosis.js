@@ -173,7 +173,7 @@ const tomatoDiagnosisSchema = new mongoose.Schema({
   severity: {
     severity: {
       type: String,
-      enum: ['healthy', 'mild', 'moderate', 'severe', 'unknown'],
+      enum: ['healthy', 'mild', 'moderate', 'severe', 'critical', 'unknown'],
       default: 'unknown'
     },
     severityVi: {
@@ -251,6 +251,14 @@ const tomatoDiagnosisSchema = new mongoose.Schema({
   mlServiceVersion: {
     type: String,
     default: '1.0.0'
+  },
+  
+  // Batch diagnosis grouping
+  batchId: {
+    type: String,
+    default: null,
+    index: true,
+    required: false
   }
 }, {
   timestamps: true,
@@ -261,6 +269,11 @@ const tomatoDiagnosisSchema = new mongoose.Schema({
 tomatoDiagnosisSchema.index({ userId: 1, timestamp: -1 });
 tomatoDiagnosisSchema.index({ diseaseClass: 1, timestamp: -1 });
 tomatoDiagnosisSchema.index({ reviewStatus: 1, timestamp: -1 });
+
+// Batch diagnosis indexes
+tomatoDiagnosisSchema.index({ batchId: 1 });
+tomatoDiagnosisSchema.index({ userId: 1, batchId: 1 });
+tomatoDiagnosisSchema.index({ batchId: 1, timestamp: 1 });
 
 // Virtual for formatted timestamp
 tomatoDiagnosisSchema.virtual('formattedTimestamp').get(function() {

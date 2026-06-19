@@ -118,9 +118,9 @@ def main() -> int:
             print("WARN evaluation summary lacks top-k accuracy; rerun evaluate_model.py")
 
         per_class = evaluation.get("per_class_accuracy") or {}
-        legacy_keys = [name for name in per_class if name.startswith("Tomato___")]
-        if legacy_keys:
-            print("WARN evaluation summary uses legacy PlantVillage class names; rerun evaluate_model.py for canonical class names")
+        plantvillage_keys = [name for name in per_class if name.startswith("Tomato___")]
+        if plantvillage_keys:
+            print("WARN evaluation summary uses original PlantVillage class names; rerun evaluate_model.py for canonical class names")
 
     if manifest_path.exists():
         manifest = load_json(manifest_path)

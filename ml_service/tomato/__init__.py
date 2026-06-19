@@ -1,58 +1,43 @@
 """
 Tomato Disease Detection Module
 
-This module provides components for detecting and classifying 10 types of tomato diseases
-from leaf images using CNN-based deep learning models.
+This module provides components for detecting and classifying 10 tomato leaf
+disease classes using CNN-based deep learning models.
 
 Components:
-- Image_Validator: Validates uploaded images (format, size, dimensions)
+- Image_Validator: validates uploaded images
 - Classifier: CNN-based disease classification with confidence scores
-- GradCAM_Generator: Generates Grad-CAM heatmaps for explainability
-- Recommendation_Engine: Provides treatment recommendations for detected diseases
-
-Supported Disease Classes:
-1. Bacterial_Spot
-2. Early_Blight
-3. Late_Blight
-4. Leaf_Mold
-5. Septoria_Leaf_Spot
-6. Spider_Mites
-7. Target_Spot
-8. Yellow_Leaf_Curl_Virus
-9. Mosaic_Virus
-10. Healthy
+- GradCAM_Generator: generates Grad-CAM heatmaps for explainability
+- Recommendation_Engine: provides treatment recommendations for detected classes
 """
 
 __version__ = "1.1.0"
 __author__ = "ML Service Team"
 
-# Re-export DISEASE_CLASSES from config (loaded dynamically from class_mapping.json)
 from config import DISEASE_CLASSES
 
-# Vietnamese disease names mapping (order-independent, keyed by class name)
 DISEASE_NAMES_VI = {
     "Bacterial_Spot": "Đốm vi khuẩn",
     "Early_Blight": "Bệnh héo sớm",
+    "Healthy": "Khỏe mạnh",
     "Late_Blight": "Bệnh héo muộn",
     "Leaf_Mold": "Nấm lá",
+    "Mosaic_Virus": "Virus khảm lá",
     "Septoria_Leaf_Spot": "Đốm lá Septoria",
     "Spider_Mites": "Nhện đỏ",
     "Target_Spot": "Đốm mục tiêu",
     "Yellow_Leaf_Curl_Virus": "Virus xoăn lá vàng",
-    "Mosaic_Virus": "Virus khảm lá",
-    "Healthy": "Khỏe mạnh"
 }
 
-# English disease names mapping (order-independent, keyed by class name)
 DISEASE_NAMES_EN = {
     "Bacterial_Spot": "Bacterial Spot",
     "Early_Blight": "Early Blight",
+    "Healthy": "Healthy",
     "Late_Blight": "Late Blight",
     "Leaf_Mold": "Leaf Mold",
+    "Mosaic_Virus": "Tomato Mosaic Virus",
     "Septoria_Leaf_Spot": "Septoria Leaf Spot",
     "Spider_Mites": "Spider Mites (Two-spotted spider mite)",
     "Target_Spot": "Target Spot",
     "Yellow_Leaf_Curl_Virus": "Tomato Yellow Leaf Curl Virus",
-    "Mosaic_Virus": "Tomato Mosaic Virus",
-    "Healthy": "Healthy"
 }

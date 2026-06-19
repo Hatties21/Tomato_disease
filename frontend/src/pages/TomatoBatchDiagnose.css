@@ -1,0 +1,398 @@
+.batch-diagnose-container {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px 20px 44px;
+}
+
+.batch-diagnose-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 22px;
+}
+
+.batch-diagnose-header h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.8rem;
+  font-weight: 650;
+}
+
+.batch-diagnose-header p {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+}
+
+.batch-tabs {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.batch-tabs button {
+  border: 0;
+  padding: 9px 14px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.batch-tabs button.active {
+  background: var(--primary);
+  color: #fff;
+}
+
+.batch-diagnose-layout {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.batch-sidebar-panel,
+.batch-empty-state,
+.batch-summary,
+.batch-result-card,
+.batch-modal-content {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.batch-sidebar-panel {
+  padding: 18px;
+  position: sticky;
+  top: 90px;
+}
+
+.batch-dropzone {
+  min-height: 128px;
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  cursor: pointer;
+  text-align: center;
+}
+
+.batch-dropzone input {
+  display: none;
+}
+
+.batch-dropzone span {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.batch-dropzone.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.batch-thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.batch-thumb {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.batch-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.batch-thumb button {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 4px 6px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  cursor: pointer;
+  font-size: 0.72rem;
+}
+
+.batch-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.batch-actions button {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.batch-actions .batch-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.batch-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.batch-progress {
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.batch-progress-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary), #2f80a8, var(--primary));
+  background-size: 220% 100%;
+  animation: batch-progress 1.2s linear infinite;
+  margin-bottom: 8px;
+}
+
+.batch-error {
+  margin: 12px 0 0;
+  white-space: pre-wrap;
+  border: 1px solid #e8c5c5;
+  border-radius: var(--radius-sm);
+  background: #fff3f3;
+  color: var(--danger);
+  padding: 10px;
+  font-family: inherit;
+  font-size: 0.86rem;
+}
+
+.batch-results-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.batch-empty-state {
+  padding: 28px;
+  color: var(--text-muted);
+}
+
+.batch-empty-state h2,
+.batch-summary h2 {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 1.2rem;
+}
+
+.batch-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px;
+}
+
+.batch-summary p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.batch-summary-stats {
+  text-align: right;
+  color: var(--text-muted);
+}
+
+.batch-summary-stats strong {
+  display: block;
+  color: var(--text);
+  margin-top: 4px;
+}
+
+.batch-result-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.batch-result-card {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+}
+
+.batch-result-card:disabled {
+  cursor: default;
+}
+
+.batch-result-card img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-bottom: 1px solid var(--border);
+}
+
+.batch-result-card div {
+  padding: 12px;
+}
+
+.batch-result-card h3 {
+  margin: 6px 0 4px;
+  color: var(--text);
+  font-size: 0.98rem;
+  overflow-wrap: anywhere;
+}
+
+.batch-result-card p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.batch-result-status {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.batch-result-card.success .batch-result-status {
+  background: #e9f7ef;
+  color: #1f7a4d;
+}
+
+.batch-result-card.error {
+  border-color: #e8c5c5;
+}
+
+.batch-result-card.error .batch-result-status {
+  background: #fff3f3;
+  color: var(--danger);
+}
+
+.batch-modal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(20, 29, 38, 0.55);
+  z-index: 1000;
+}
+
+.batch-modal-content {
+  width: min(900px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 20px;
+  position: relative;
+}
+
+.batch-modal-close {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  padding: 7px 10px;
+  cursor: pointer;
+}
+
+.batch-modal-content h2 {
+  margin: 0 70px 4px 0;
+  color: var(--text);
+}
+
+.batch-modal-subtitle {
+  margin: 0 0 16px;
+  color: var(--text-muted);
+}
+
+.batch-modal-images {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.batch-modal-images img {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.batch-detail-section {
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+
+.batch-detail-section h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.batch-detail-section p {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+@keyframes batch-progress {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 220% 0;
+  }
+}
+
+@media (max-width: 1000px) {
+  .batch-diagnose-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .batch-sidebar-panel {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .batch-diagnose-header,
+  .batch-summary,
+  .batch-modal-images {
+    grid-template-columns: 1fr;
+    display: grid;
+  }
+
+  .batch-result-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .batch-summary-stats {
+    text-align: left;
+  }
+}

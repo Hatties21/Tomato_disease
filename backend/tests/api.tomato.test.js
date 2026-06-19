@@ -13,13 +13,14 @@ const request = require('supertest');
 const mongoose = require('mongoose');
 const path = require('path');
 const fs = require('fs');
+const axios = require('axios');
 
 jest.mock('axios', () => ({
   post: jest.fn(() => Promise.resolve({
     data: {
       success: true,
       disease_class: 'Early_Blight',
-      disease_name_vi: 'Benh heo som',
+      disease_name_vi: 'Sương Mai Sớm',
       disease_name_en: 'Early Blight',
       confidence: 88.5,
       raw_confidence: 91.2,
@@ -27,25 +28,25 @@ jest.mock('axios', () => ({
       top3_predictions: [
         {
           class: 'Early_Blight',
-          name_vi: 'Benh heo som',
+          name_vi: 'Sương Mai Sớm',
           name_en: 'Early Blight',
           confidence: 88.5
         },
         {
           class: 'Leaf_Mold',
-          name_vi: 'Nam la',
+          name_vi: 'Nấm Lá',
           name_en: 'Leaf Mold',
           confidence: 7.1
         },
         {
           class: 'Healthy',
-          name_vi: 'Khoe manh',
+          name_vi: 'Khỏe Mạnh',
           name_en: 'Healthy',
           confidence: 4.4
         }
       ],
       recommendation: {
-        nameVi: 'Benh heo som',
+        nameVi: 'Sương Mai Sớm',
         nameEn: 'Early Blight',
         symptoms: 'Mock symptoms',
         cause: 'Mock cause',
@@ -73,7 +74,7 @@ jest.mock('axios', () => ({
       },
       severity: {
         severity: 'mild',
-        severity_vi: 'Nhe',
+        severity_vi: 'Nhẹ',
         severity_en: 'Mild',
         severity_level: 1,
         severity_color: '#ffc107',
@@ -195,6 +196,45 @@ describe('Tomato Disease Detection API Tests', () => {
       // Cleanup test image
       fs.unlinkSync(testImagePath);
     }, 30000); // 30 second timeout for ML inference
+
+    it('should preserve a 422 rejection from the ML service', async () => {
+      axios.post.mockRejectedValueOnce({
+        response: {
+          status: 422,
+          data: {
+            success: false,
+            code: 'NOT_TOMATO_LEAF',
+            error: 'Ảnh không phù hợp',
+            details: 'Không nhận diện được lá cây trong ảnh.',
+            ood_detection: {
+              is_ood: true,
+              action: 'REJECT'
+            }
+          }
+        }
+      });
+
+      const testImagePath = path.join(__dirname, 'test_non_leaf.png');
+      const testImageBuffer = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64'
+      );
+      fs.writeFileSync(testImagePath, testImageBuffer);
+
+      try {
+        const res = await request(app)
+          .post('/api/tomato/diagnose')
+          .field('userId', testUserId)
+          .attach('image', testImagePath)
+          .expect(422);
+
+        expect(res.body).toHaveProperty('success', false);
+        expect(res.body.error).toHaveProperty('code', 'NOT_TOMATO_LEAF');
+        expect(res.body.oodDetection).toHaveProperty('action', 'REJECT');
+      } finally {
+        if (fs.existsSync(testImagePath)) fs.unlinkSync(testImagePath);
+      }
+    });
   });
 
   describe('GET /api/tomato/history/:userId', () => {

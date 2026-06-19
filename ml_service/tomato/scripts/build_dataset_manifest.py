@@ -41,7 +41,7 @@ EXPECTED_CLASSES = [
     "Yellow_Leaf_Curl_Virus",
 ]
 
-LEGACY_CLASS_MAP = {
+PLANTVILLAGE_CLASS_MAP = {
     "Tomato___Bacterial_spot": "Bacterial_Spot",
     "Tomato___Early_blight": "Early_Blight",
     "Tomato___healthy": "Healthy",
@@ -92,7 +92,7 @@ def load_class_mapping(path: Path) -> tuple[list[str], dict[str, int]]:
 
 
 def canonicalize_class(name: str) -> str:
-    return LEGACY_CLASS_MAP.get(name, name)
+    return PLANTVILLAGE_CLASS_MAP.get(name, name)
 
 
 def sha256_file(path: Path) -> str:

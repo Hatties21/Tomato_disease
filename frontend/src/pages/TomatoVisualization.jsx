@@ -33,8 +33,10 @@ const TomatoVisualization = () => {
               >
                 <div className="viz-disease-name">{results.diagnosis.diseaseNameVi}</div>
                 <div className="viz-disease-name-en">{results.diagnosis.diseaseNameEn}</div>
+                {/* Ẩn độ tin cậy
                 <div className="viz-confidence-score">{results.diagnosis.confidence.toFixed(1)}%</div>
                 <div className="viz-confidence-label">Độ tin cậy</div>
+                */}
               </div>
             </div>
 
@@ -74,12 +76,14 @@ const TomatoVisualization = () => {
                       <div className="viz-pred-name">{pred.name_vi || pred.nameVi || pred.class}</div>
                       <div className="viz-pred-name-en">{pred.name_en || pred.nameEn || pred.class}</div>
                     </div>
+                    {/* Ẩn độ tin cậy
                     <div className="viz-pred-confidence">
                       <div className="viz-confidence-bar-bg">
                         <div className="viz-confidence-bar-fill" style={{ width: `${pred.confidence}%` }} />
                       </div>
                       <span className="viz-confidence-text">{pred.confidence.toFixed(1)}%</span>
                     </div>
+                    */}
                   </div>
                 ))}
               </div>
@@ -129,6 +133,7 @@ const TomatoVisualization = () => {
                   <span className="viz-tech-label">Thời gian:</span>
                   <span className="viz-tech-value">{new Date(results.timestamp).toLocaleString('vi-VN')}</span>
                 </div>
+                {/* Ẩn độ tin cậy
                 <div className="viz-tech-row">
                   <span className="viz-tech-label">Độ tin cậy gốc:</span>
                   <span className="viz-tech-value">
@@ -139,6 +144,7 @@ const TomatoVisualization = () => {
                   <span className="viz-tech-label">Độ tin cậy hiệu chỉnh:</span>
                   <span className="viz-tech-value">{results.diagnosis.confidence.toFixed(1)}%</span>
                 </div>
+                */}
                 <div className="viz-tech-row">
                   <span className="viz-tech-label">Đáng tin cậy:</span>
                   <span className="viz-tech-value">{results.diagnosis.isReliable !== false ? 'Có' : 'Không'}</span>

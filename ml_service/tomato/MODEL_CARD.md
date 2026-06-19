@@ -14,7 +14,7 @@ Current artifact set:
 
 ## Intended Use
 
-The model supports tomato leaf disease screening from single leaf images. It is intended for decision support and triage, not as a replacement for agronomist inspection.
+The model supports tomato leaf disease screening from single leaf images. It is intended for field decision support, not as a replacement for agronomist inspection.
 
 Supported classes:
 
@@ -78,7 +78,7 @@ Most common confusions in the available evaluation file:
 
 Important caveat: `best_model.pth` and `class_mapping.json` are newer than `evaluation_results.json` in the current checkout. Treat the evaluation file as the best available snapshot, not a fully verified metric for the exact current checkpoint, until evaluation is rerun.
 
-`evaluate_model.py` has been updated to load `models/class_mapping.json`, accept canonical or legacy PlantVillage folder names, and write metadata for the checkpoint, class mapping, architecture, device, and dataset path. Rerun it with a real test folder before publishing final metrics:
+`evaluate_model.py` loads `models/class_mapping.json`, accepts canonical or original PlantVillage folder names, and writes metadata for the checkpoint, class mapping, architecture, device, and dataset path. Rerun it with a real test folder before publishing final metrics:
 
 ```bash
 python evaluate_model.py --test-data data/plantvillage/test

@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "Node.js backend for Health Prediction App (No Authentication)",
+  "description": "Node.js + Express backend cho hệ thống chẩn đoán bệnh cây cà chua",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -9,13 +9,17 @@
   },
   "dependencies": {
     "axios": "^1.16.0",
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^17.0.0",
     "exceljs": "^4.4.0",
     "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.6.2",
     "multer": "^2.0.1",
+    "p-limit": "^3.1.0",
     "prom-client": "^15.1.0",
+    "uuid": "^14.0.0",
     "winston": "^3.11.0"
   },
   "devDependencies": {
