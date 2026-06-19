@@ -111,7 +111,9 @@ app.get('/metrics', async (req, res) => {
 });
 
 // API Routes
+const authRoutes = require('./routes/auth');
 const tomatoRoutes = require('./routes/tomato');
+app.use('/api/auth', authRoutes);
 app.use('/api/tomato', tomatoRoutes);
 
 // Root endpoint

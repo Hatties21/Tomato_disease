@@ -1,7 +1,8 @@
 @echo off
 setlocal
 
-set "ROOT=c:\Users\Schwa\OneDrive\Desktop\Toanproj\tomato_disease"
+set "ROOT=%~dp0"
+if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 
 echo Starting Tomato Disease project...
 echo.

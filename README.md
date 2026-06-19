@@ -82,9 +82,10 @@ Hệ thống chẩn đoán bệnh cà chua sử dụng Deep Learning (DenseNet12
 ### Tech Stack
 
 **Frontend**:
-- React.js 18
-- React Router 6
+- React.js 19
+- React Router 7
 - Axios
+- Bootstrap 5
 - CSS3 (Modern design)
 
 **Backend**:
@@ -96,12 +97,13 @@ Hệ thống chẩn đoán bệnh cà chua sử dụng Deep Learning (DenseNet12
 - Prometheus (metrics)
 
 **ML Service**:
-- Python 3.14
+- Python 3.10+
 - Flask
-- PyTorch 2.11
-- TorchVision 0.26
-- OpenCV 4.13
+- PyTorch 2.0+
+- TorchVision
+- OpenCV
 - DenseNet121 (pretrained)
+- pytorch-grad-cam
 
 ---
 
@@ -344,26 +346,39 @@ pytest
 
 ```
 tomato_disease/
-├── frontend/                 # React.js frontend
+├── frontend/                 # React.js 19 frontend
 │   ├── src/
-│   │   ├── pages/           # TomatoDiagnose, TomatoHistory, TomatoResult
-│   │   ├── components/      # Header, etc.
-│   │   └── App.js
+│   │   ├── pages/           # TomatoDiagnose, TomatoHistory, TomatoResult, TomatoVisualization
+│   │   ├── components/      # Header, HeatmapRenderer, FeedbackModal
+│   │   ├── contexts/        # DiagnosisContext (global state)
+│   │   ├── services/        # api.js (Axios wrapper)
+│   │   └── styles/          # theme.css, modern-theme.css
 │   └── package.json
 ├── backend/                  # Node.js + Express backend
-│   ├── routes/              # API routes
-│   ├── models/              # MongoDB models
-│   ├── tests/               # API tests
+│   ├── routes/              # tomato.js (API routes)
+│   ├── models/              # TomatoDiagnosis, TomatoRecommendation
+│   ├── config/              # database.js
+│   ├── logging/             # winston_logger.js
+│   ├── monitoring/          # prometheus_metrics.js
+│   ├── scripts/             # seedRecommendations.js
+│   ├── tests/               # api.tomato.test.js
 │   └── server.js
 ├── ml_service/
-│   └── tomato/              # Flask ML service
-│       ├── classifier.py
-│       ├── gradcam_generator.py
-│       ├── image_validator.py
-│       ├── recommendation_engine.py
-│       ├── server.py
-│       └── tests/
-└── docs/                    # Documentation
+│   ├── tomato/              # Flask ML service (active)
+│   │   ├── classifier.py    # DenseNet121 inference
+│   │   ├── server.py        # Flask API (port 7000)
+│   │   ├── gradcam_generator.py
+│   │   ├── leaf_masked_gradcam.py
+│   │   ├── ood_detector.py
+│   │   ├── severity_estimator.py
+│   │   ├── recommendation_engine.py
+│   │   ├── models/          # best_model.pth, class_mapping.json
+│   │   └── data/            # recommendations.json
+│   ├── Dockerfile
+│   └── README.md
+├── monitoring/              # Prometheus, Grafana, Alertmanager
+├── docker-compose.yml
+└── README.md
 ```
 
 ---
@@ -398,11 +413,10 @@ docker-compose up -d
 
 ## 📝 Documentation
 
-- [Refactor Plan](REFACTOR_PLAN.md) - Complete refactor strategy
-- [Refactor Progress](REFACTOR_PROGRESS.md) - Detailed progress tracking
-- [Task 12 Complete](TASK12_REFACTOR_COMPLETE.md) - Refactor completion summary
-- [MongoDB Atlas Setup](backend/MONGODB_ATLAS_SETUP.md) - Database setup guide
-- [Legacy Medical System](backend/LEGACY_MEDICAL_SYSTEM.md) - Reference documentation
+- [ML Service README](ml_service/README.md) - Hướng dẫn chạy ML service
+- [Model Card](ml_service/tomato/MODEL_CARD.md) - Thông tin model DenseNet121
+- [MongoDB Atlas Setup](backend/MONGODB_ATLAS_SETUP.md) - Hướng dẫn cài đặt database
+- [Backend Tests README](backend/tests/README.md) - Hướng dẫn chạy tests
 
 ---
 
@@ -426,8 +440,8 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 👥 Authors
 
-- **Kiro AI** - Initial work and refactoring
-- **User** - Project requirements and review
+- **Vũ Thành Nam** - Project owner & requirements
+- **Kiro AI** - Implementation & refactoring
 
 ---
 

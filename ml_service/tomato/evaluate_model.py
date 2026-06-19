@@ -2,7 +2,7 @@
 
 The script is intentionally artifact-aware:
 - loads class order from models/class_mapping.json
-- accepts canonical or legacy PlantVillage folder names
+- accepts canonical or original PlantVillage folder names
 - writes checkpoint/dataset metadata into evaluation_results.json
 - writes classification, confusion, and calibration artifacts
 
@@ -33,10 +33,9 @@ DEFAULT_OUTPUT_PATH = BASE_DIR / "models" / "evaluation_results.json"
 DEFAULT_ARTIFACTS_DIR = BASE_DIR / "models"
 DEFAULT_TEST_PATHS = [
     BASE_DIR / "data" / "plantvillage" / "test",
-    BASE_DIR / "data" / "side_prepared" / "test",
 ]
 
-LEGACY_CLASS_MAP = {
+PLANTVILLAGE_CLASS_MAP = {
     "Tomato___Bacterial_spot": "Bacterial_Spot",
     "Tomato___Early_blight": "Early_Blight",
     "Tomato___healthy": "Healthy",
@@ -107,8 +106,8 @@ def load_class_mapping(path: Path) -> tuple[list[str], dict[str, int], dict]:
 
 
 def canonicalize_dataset_class(name: str) -> str:
-    if name in LEGACY_CLASS_MAP:
-        return LEGACY_CLASS_MAP[name]
+    if name in PLANTVILLAGE_CLASS_MAP:
+        return PLANTVILLAGE_CLASS_MAP[name]
     return name
 
 

@@ -596,6 +596,52 @@ Toàn bộ monitoring stack được triển khai qua Docker Compose (file riên
 
 **Nhận xét**: Nhầm lẫn chủ yếu giữa Early Blight và Leaf Mold (cả hai có triệu chứng đốm nâu trên lá tương tự nhau).
 
+### 8.6 Cập nhật mô hình YOLOv8 v1 cho demo phát hiện bệnh
+
+Để phục vụ demo theo hướng phát hiện vùng lá/bệnh bằng bounding box, hệ thống đã tích hợp thêm checkpoint YOLOv8 v1 từ `runs/tomato_disease_v1/weights/best.pt` vào ML Service. Model được dùng tại runtime là:
+
+- `ml_service/tomato/models/yolo_best.pt`
+- Kiến trúc: YOLOv8n
+- Kích thước ảnh: 640
+- Confidence threshold mặc định: 0.35
+- IoU threshold mặc định: 0.45
+- Output giải thích trực quan: bounding box overlay thay cho Grad-CAM
+
+| Model | Tập đánh giá | Precision | Recall | mAP50 | mAP50-95 | Ghi chú |
+|-------|--------------|-----------|--------|-------|----------|---------|
+| DenseNet121 classification | Test cũ | - | - | - | - | Accuracy 96.44%, dùng Grad-CAM |
+| YOLOv8n v1 detection | Validation best epoch | 0.7831 | 0.7814 | 0.8407 | 0.6602 | Best checkpoint tại epoch khoảng 30 |
+| YOLOv8n v1 detection | Test | 0.7330 | 0.7679 | 0.7871 | 0.6041 | Dùng cho demo bbox thực tế |
+
+Các artifact dùng trong báo cáo:
+
+| Nội dung | Đường dẫn |
+|----------|-----------|
+| Biểu đồ training YOLOv8 | `runs/tomato_disease_v1/results.png` |
+| Confusion matrix YOLOv8 | `runs/tomato_disease_v1/confusion_matrix.png` |
+| Confusion matrix normalized | `runs/tomato_disease_v1/confusion_matrix_normalized.png` |
+| Dataset audit report | `runs/dataset_audit/tomato_yolo_cleaned/audit_report.md` |
+| Ảnh overlay test end-to-end | `tomato_disease/backend/uploads/tomato_heatmaps/1779818096783_yolo_overlay.jpg` |
+
+Nhận xét từ confusion matrix YOLOv8 v1: model còn nhầm đáng kể giữa `background` và các class lá/bệnh. Các lỗi nổi bật gồm background bị dự đoán thành `Healthy` 441 lần, `Target_Spot` 178 lần, `Yellow_Leaf_Curl_Virus` 170 lần, `Leaf_Mold` 137 lần; ngoài ra `Healthy` bị bỏ sót thành background 227 lần. Vì vậy v1 phù hợp làm demo prototype với ảnh lá rõ ràng, nhưng chưa nên coi là model production.
+
+Kết quả kiểm thử tích hợp thực tế: backend upload ảnh test, gọi ML Service YOLOv8 và nhận kết quả `Yellow_Leaf_Curl_Virus` với confidence 94.83%, thời gian backend ghi nhận khoảng 884 ms, có sinh bbox overlay.
+
+### 8.7 Kiểm tra chất lượng dataset YOLO
+
+Dataset YOLO đã được kiểm tra bằng script `audit_yolo_dataset.py`. Kết quả tổng quan:
+
+| Chỉ số | Giá trị |
+|--------|---------|
+| Tổng số ảnh | 33,949 |
+| Tổng số object | 52,079 |
+| Ảnh không có object / label rỗng | 993 |
+| File label thiếu | 0 |
+| File label thừa | 0 |
+| Class id ngoài phạm vi | 0 |
+
+Phân phối object theo class cho thấy dataset không lỗi mapping class, nhưng có mất cân bằng rõ: `Yellow_Leaf_Curl_Virus` 12,218 object và `Healthy` 10,943 object cao hơn nhiều so với `Mosaic_Virus` 2,170, `Late_Blight` 2,946 và `Early_Blight` 2,950. Audit cũng phát hiện nhiều ảnh label rỗng nhưng tên file gợi ý là ảnh bệnh/lá thật, đặc biệt các nhóm `Early_Blight`, `Late_Blight` và `Dropped_or_unknown_leaf_blight`. Đây là nguyên nhân có khả năng cao làm YOLO học sai ranh giới background và tạo nhiều false positive/false negative với `background`.
+
 ---
 
 ## 9. LUỒNG XỬ LÝ CHÍNH

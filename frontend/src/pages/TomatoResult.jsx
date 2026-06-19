@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import './TomatoResult.css';
 
 const TomatoResult = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
   const [diagnosis, setDiagnosis] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -33,7 +35,10 @@ const TomatoResult = () => {
     setError(null);
 
     try {
-      const response = await api.get(`/api/tomato/diagnosis/${id}`);
+      const userId = isAuthenticated && user?._id ? user._id : 'anonymous';
+      const response = await api.get(`/api/tomato/diagnosis/${id}`, {
+        params: { userId: userId }  // Gửi userId để verify ownership
+      });
       setDiagnosis(response.data.data);
     } catch (err) {
       setError(err.response?.data?.error?.message || 'Không thể tải thông tin chẩn đoán.');
@@ -138,10 +143,12 @@ const TomatoResult = () => {
             <h2>{diseaseLabelsVi[diagnosis.diseaseClass] || diagnosis.diseaseClass}</h2>
             <p className="disease-class-en">{diagnosis.diseaseClass}</p>
           </div>
+          {/* Ẩn độ tin cậy
           <div className="confidence-badge-large" style={{ backgroundColor: getConfidenceColor(diagnosis.confidence) }}>
             <div className="confidence-value">{diagnosis.confidence.toFixed(1)}%</div>
             <div className="confidence-label">Độ tin cậy</div>
           </div>
+          */}
         </div>
 
         <div className="diagnosis-meta">
@@ -172,21 +179,21 @@ const TomatoResult = () => {
         <div className="severity-card">
           <div className="severity-card-header">
             <div>
-              <h3>Muc do benh</h3>
-              <p>Uoc tinh tu Grad-CAM tren vung la bi anh huong.</p>
+              <h3>Mức Độ Bệnh</h3>
+              <p>Ước tính từ diện tích các vùng bệnh được phát hiện.</p>
             </div>
             <span className="severity-pill" style={{ backgroundColor: severity.color }}>
               {severity.label}
             </span>
           </div>
-          <div className="severity-meter">
+          <div className="severity-meter progress-modern">
             <div
-              className="severity-meter-fill"
+              className="severity-meter-fill progress-modern-bar"
               style={{ width: `${severity.affectedPercentage}%`, backgroundColor: severity.color }}
             />
           </div>
           <div className="severity-card-footer">
-            <span>Vung anh huong</span>
+            <span>Vùng ảnh hưởng</span>
             <strong>{severity.affectedPercentage.toFixed(1)}%</strong>
           </div>
         </div>
@@ -222,14 +229,14 @@ const TomatoResult = () => {
 
       {(diagnosis.overlayImagePath || diagnosis.heatmapImagePath) && (
         <div className="heatmap-card">
-          <h3>Grad-CAM Overlay</h3>
+          <h3>Vùng Bệnh Được Phát Hiện</h3>
           <p className="heatmap-description">
-            Vùng màu đỏ và vàng thể hiện khu vực mô hình tập trung nhiều nhất khi đưa ra dự đoán.
+            Vùng màu đánh dấu các pixel bất thường mà mô hình tập trung trên lá.
           </p>
           <div className="heatmap-image">
             <img
               src={`${api.defaults.baseURL}${diagnosis.overlayImagePath || diagnosis.heatmapImagePath}`}
-              alt="Grad-CAM Overlay"
+              alt="Vùng bệnh được phát hiện"
               onError={(e) => {
                 e.target.style.display = 'none';
                 const sibling = e.target.nextSibling;

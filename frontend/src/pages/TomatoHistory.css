@@ -120,6 +120,7 @@
   border: 3px solid #d6dde3;
   border-top-color: var(--primary);
   margin: 0 auto;
+  /* Uses .spinner-modern from modern-theme.css */
   animation: spin 0.9s linear infinite;
 }
 

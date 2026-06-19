@@ -1,25 +1,18 @@
 /**
- * Prometheus Metrics Module for Node.js Backend
- * 
- * Implements Prometheus metrics collection for backend API.
- * Validates: Requirements 18.2
- * 
- * Metrics:
- * - api_requests_total: Counter for total API requests
- * - api_request_duration_seconds: Histogram for request duration
- * - ml_service_calls_total: Counter for ML service calls
- * - ml_service_call_duration_seconds: Histogram for ML service call duration
+ * Prometheus Metrics
+ *
+ * Thu thập metrics cho Tomato Disease Detection backend.
+ * Expose tại GET /metrics (Prometheus format).
  */
 
 const promClient = require('prom-client');
 
-// Create a Registry
 const register = new promClient.Registry();
 
-// Add default metrics (CPU, memory, etc.)
+// Default metrics: CPU, memory, event loop...
 promClient.collectDefaultMetrics({ register });
 
-// Counter: Total API requests
+// Counter: tổng số API request
 const apiRequestsTotal = new promClient.Counter({
   name: 'api_requests_total',
   help: 'Total number of API requests',
@@ -27,7 +20,7 @@ const apiRequestsTotal = new promClient.Counter({
   registers: [register],
 });
 
-// Histogram: API request duration
+// Histogram: thời gian xử lý API request
 const apiRequestDuration = new promClient.Histogram({
   name: 'api_request_duration_seconds',
   help: 'API request duration in seconds',
@@ -36,7 +29,7 @@ const apiRequestDuration = new promClient.Histogram({
   registers: [register],
 });
 
-// Counter: ML service calls
+// Counter: số lần gọi ML service
 const mlServiceCallsTotal = new promClient.Counter({
   name: 'ml_service_calls_total',
   help: 'Total number of ML service calls',
@@ -44,7 +37,7 @@ const mlServiceCallsTotal = new promClient.Counter({
   registers: [register],
 });
 
-// Histogram: ML service call duration
+// Histogram: thời gian gọi ML service
 const mlServiceCallDuration = new promClient.Histogram({
   name: 'ml_service_call_duration_seconds',
   help: 'ML service call duration in seconds',
@@ -53,37 +46,44 @@ const mlServiceCallDuration = new promClient.Histogram({
   registers: [register],
 });
 
-// Gauge: Active requests
-const activeRequests = new promClient.Gauge({
-  name: 'active_requests',
-  help: 'Number of active API requests',
+const batchDiagnosisDuration = new promClient.Histogram({
+  name: 'batch_diagnosis_duration_seconds',
+  help: 'Batch diagnosis processing duration in seconds',
+  buckets: [1, 5, 10, 30, 60, 120, 180],
   registers: [register],
 });
 
-// Counter: Prediction requests by modality
-const predictionRequestsByModality = new promClient.Counter({
-  name: 'prediction_requests_by_modality_total',
-  help: 'Total prediction requests by modality combination',
-  labelNames: ['modalities'],
+const batchDiagnosisTotal = new promClient.Counter({
+  name: 'batch_diagnosis_total',
+  help: 'Total number of batch diagnosis requests processed',
+  labelNames: ['success'],
   registers: [register],
 });
 
-// Histogram: Prediction inference time
-const predictionInferenceTime = new promClient.Histogram({
-  name: 'prediction_inference_time_seconds',
-  help: 'Prediction inference time in seconds',
-  labelNames: ['fusion_mode'],
-  buckets: [0.5, 1, 1.5, 2, 3, 5, 10],
+const batchDiagnosisImagesTotal = new promClient.Counter({
+  name: 'batch_diagnosis_images_total',
+  help: 'Total number of images submitted through batch diagnosis',
+  registers: [register],
+});
+
+const batchDiagnosisImagesSuccess = new promClient.Counter({
+  name: 'batch_diagnosis_images_success',
+  help: 'Total number of successfully processed batch diagnosis images',
+  registers: [register],
+});
+
+const batchDiagnosisImagesFailed = new promClient.Counter({
+  name: 'batch_diagnosis_images_failed',
+  help: 'Total number of failed batch diagnosis images',
   registers: [register],
 });
 
 /**
- * Record API request
- * 
- * @param {string} method - HTTP method
- * @param {string} route - Route path
+ * Ghi nhận một API request hoàn thành.
+ * @param {string} method - HTTP method (GET, POST...)
+ * @param {string} route  - Route path
  * @param {number} statusCode - HTTP status code
- * @param {number} durationSeconds - Request duration in seconds
+ * @param {number} durationSeconds - Thời gian xử lý (giây)
  */
 function recordApiRequest(method, route, statusCode, durationSeconds) {
   apiRequestsTotal.labels(method, route, statusCode).inc();
@@ -91,91 +91,27 @@ function recordApiRequest(method, route, statusCode, durationSeconds) {
 }
 
 /**
- * Record ML service call
- * 
- * @param {string} endpoint - ML service endpoint
- * @param {boolean} success - Whether call succeeded
- * @param {number} durationSeconds - Call duration in seconds
+ * Ghi nhận một lần gọi ML service.
+ * @param {string} endpoint - Endpoint ML service
+ * @param {boolean} success - Thành công hay không
+ * @param {number} durationSeconds - Thời gian gọi (giây)
  */
 function recordMLServiceCall(endpoint, success, durationSeconds) {
-  mlServiceCallsTotal.labels(endpoint, success.toString()).inc();
-  mlServiceCallDuration.labels(endpoint, success.toString()).observe(durationSeconds);
+  mlServiceCallsTotal.labels(endpoint, String(success)).inc();
+  mlServiceCallDuration.labels(endpoint, String(success)).observe(durationSeconds);
 }
 
-/**
- * Increment active requests
- */
-function incrementActiveRequests() {
-  activeRequests.inc();
-}
-
-/**
- * Decrement active requests
- */
-function decrementActiveRequests() {
-  activeRequests.dec();
-}
-
-/**
- * Record prediction request
- * 
- * @param {Array<string>} modalities - List of modalities used
- * @param {string} fusionMode - Fusion mode
- * @param {number} inferenceTimeSeconds - Inference time in seconds
- */
-function recordPredictionRequest(modalities, fusionMode, inferenceTimeSeconds) {
-  const modalitiesStr = modalities.sort().join(',');
-  predictionRequestsByModality.labels(modalitiesStr).inc();
-  predictionInferenceTime.labels(fusionMode).observe(inferenceTimeSeconds);
-}
-
-/**
- * Express middleware for metrics collection
- */
-function metricsMiddleware(req, res, next) {
-  const startTime = Date.now();
-  
-  // Increment active requests
-  incrementActiveRequests();
-  
-  // Record metrics when response finishes
-  res.on('finish', () => {
-    const durationSeconds = (Date.now() - startTime) / 1000;
-    const route = req.route ? req.route.path : req.path;
-    
-    recordApiRequest(req.method, route, res.statusCode, durationSeconds);
-    decrementActiveRequests();
-  });
-  
-  next();
-}
-
-/**
- * Get metrics in Prometheus format
- * 
- * @returns {Promise<string>} Metrics as string
- */
-async function getMetrics() {
-  return register.metrics();
-}
-
-/**
- * Get metrics content type
- * 
- * @returns {string} Content type
- */
-function getMetricsContentType() {
-  return register.contentType;
+function recordBatchDiagnosis({ success, total, successful, failed, durationSeconds }) {
+  batchDiagnosisTotal.labels(String(success)).inc();
+  batchDiagnosisImagesTotal.inc(total || 0);
+  batchDiagnosisImagesSuccess.inc(successful || 0);
+  batchDiagnosisImagesFailed.inc(failed || 0);
+  batchDiagnosisDuration.observe(durationSeconds || 0);
 }
 
 module.exports = {
   register,
   recordApiRequest,
   recordMLServiceCall,
-  incrementActiveRequests,
-  decrementActiveRequests,
-  recordPredictionRequest,
-  metricsMiddleware,
-  getMetrics,
-  getMetricsContentType,
+  recordBatchDiagnosis,
 };

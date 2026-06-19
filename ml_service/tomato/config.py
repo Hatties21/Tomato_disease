@@ -28,6 +28,7 @@ TEST_DIR = DATASET_DIR / "test"
 MODELS_DIR = BASE_DIR / "models"
 CHECKPOINTS_DIR = MODELS_DIR / "checkpoints"
 BEST_MODEL_PATH = MODELS_DIR / "best_model.pth"
+YOLO_MODEL_PATH = Path(os.getenv("YOLO_MODEL_PATH", str(MODELS_DIR / "yolo_best.pt")))
 
 # Output directories
 OUTPUTS_DIR = BASE_DIR / "outputs"
@@ -66,8 +67,9 @@ DISEASE_CLASSES_DEFAULT = [
     "Yellow_Leaf_Curl_Virus"
 ]
 
-# Legacy class order (from original training with Tomato___* folder names)
-DISEASE_CLASSES_LEGACY = [
+# Fallback order for checkpoints trained from original PlantVillage
+# `Tomato___*` folder names. This is tomato-specific checkpoint compatibility.
+DISEASE_CLASSES_PLANTVILLAGE_FALLBACK = [
     "Bacterial_Spot",
     "Early_Blight",
     "Late_Blight",
@@ -84,7 +86,7 @@ DISEASE_CLASSES_LEGACY = [
 CLASS_MAPPING_FILE = MODELS_DIR / "class_mapping.json"
 
 def _load_disease_classes():
-    """Load class order from class_mapping.json if available, else use legacy order"""
+    """Load class order from class_mapping.json if available, else use fallback order."""
     import json
     if CLASS_MAPPING_FILE.exists():
         try:
@@ -95,9 +97,8 @@ def _load_disease_classes():
             return classes
         except Exception:
             pass
-    # Fallback to legacy order (for current best_model.pth)
-    print("Using legacy class order (Tomato___* folder naming)")
-    return DISEASE_CLASSES_LEGACY
+    print("Using PlantVillage fallback class order (Tomato___* folder naming)")
+    return DISEASE_CLASSES_PLANTVILLAGE_FALLBACK
 
 DISEASE_CLASSES = _load_disease_classes()
 
@@ -203,6 +204,11 @@ RANDOM_SEED = 42
 # Confidence threshold for predictions
 CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.5"))
 
+# YOLOv8 inference parameters
+YOLO_CONF_THRESHOLD = float(os.getenv("YOLO_CONF_THRESHOLD", "0.35"))
+YOLO_IOU_THRESHOLD = float(os.getenv("YOLO_IOU_THRESHOLD", "0.45"))
+YOLO_IMGSZ = int(os.getenv("YOLO_IMGSZ", "640"))
+
 # Top-K predictions to return
 TOP_K = int(os.getenv("TOP_K", "3"))
 
@@ -269,7 +275,7 @@ LOG_FILE = LOGS_DIR / "tomato_detection.log"
 TARGET_INFERENCE_TIME = 8.0  # <8 seconds on CPU
 
 # Target model accuracy
-TARGET_ACCURACY = 0.90  # ≥90% on test set
+TARGET_ACCURACY = 0.90  # >=90% on test set
 
 
 # ============================================================================

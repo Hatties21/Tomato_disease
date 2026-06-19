@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDiagnosis } from '../contexts/DiagnosisContext';
+import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import './TomatoDiagnose.css';
 
 const TomatoDiagnose = () => {
   const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
   const {
     selectedFile,
     setSelectedFile,
@@ -21,6 +23,14 @@ const TomatoDiagnose = () => {
   } = useDiagnosis();
 
   const [userId, setUserId] = useState('anonymous');
+
+  useEffect(() => {
+    if (isAuthenticated && user?._id) {
+      setUserId(user._id);
+    } else {
+      setUserId('anonymous');
+    }
+  }, [isAuthenticated, user]);
 
   const handleFileSelect = (e) => {
     const file = e.target.files[0];
@@ -82,11 +92,14 @@ const TomatoDiagnose = () => {
           setTimeout(() => alert(msg), 250);
         }
       } else if (isReliable && confidence > 80) {
-        const msg = `Chẩn đoán hoàn tất.\nBệnh: ${response.data.diagnosis.diseaseNameVi}\nĐộ tin cậy: ${confidence.toFixed(1)}%`;
+        const msg = `Chẩn đoán hoàn tất.\nBệnh: ${response.data.diagnosis.diseaseNameVi}`;
         setTimeout(() => alert(msg), 250);
       }
     } catch (err) {
       const errorMessage =
+        err.data?.error?.message ||
+        err.data?.details ||
+        err.data?.error ||
         err.response?.data?.error?.message ||
         err.response?.data?.error ||
         'Không thể chẩn đoán, vui lòng thử lại.';
@@ -151,6 +164,7 @@ const TomatoDiagnose = () => {
                 id="userId"
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
+                disabled={isAuthenticated}
                 placeholder="Mặc định: anonymous"
                 className="user-id-input"
               />
@@ -196,7 +210,7 @@ const TomatoDiagnose = () => {
         </div>
 
         {results && (
-          <div className="results-section">
+          <div className="results-section fade-in">
             {results.warnings && results.warnings.length > 0 && (
               <div className="warnings-section">
                 {results.warnings.map((warning, index) => (
@@ -226,6 +240,7 @@ const TomatoDiagnose = () => {
             >
               <h2>{results.diagnosis.diseaseNameVi}</h2>
               <p className="disease-name-en">{results.diagnosis.diseaseNameEn}</p>
+              {/* Ẩn độ tin cậy
               <p className="confidence">
                 Độ tin cậy: {results.diagnosis.confidence.toFixed(1)}%
                 {results.diagnosis.rawConfidence &&
@@ -239,6 +254,7 @@ const TomatoDiagnose = () => {
               <p className="severity-label">
                 {getSeverityLabel(results.diagnosis.confidence, results.diagnosis.isReliable)}
               </p>
+              */}
               {!results.diagnosis.isReliable && (
                 <p className="unreliable-warning">
                   Kết quả này có thể không chính xác. Nên kiểm tra bổ sung trước khi quyết định.
@@ -250,21 +266,21 @@ const TomatoDiagnose = () => {
               <div className="severity-card">
                 <div className="severity-card-header">
                   <div>
-                    <h3>Muc do benh</h3>
-                    <p>Uoc tinh tu Grad-CAM tren vung la bi anh huong.</p>
+                    <h3>Mức Độ Bệnh</h3>
+                    <p>Ước tính từ diện tích các vùng bệnh được phát hiện.</p>
                   </div>
                   <span className="severity-pill" style={{ backgroundColor: severity.color }}>
                     {severity.label}
                   </span>
                 </div>
-                <div className="severity-meter">
+                <div className="severity-meter progress-modern">
                   <div
-                    className="severity-meter-fill"
+                    className="severity-meter-fill progress-modern-bar"
                     style={{ width: `${severity.affectedPercentage}%`, backgroundColor: severity.color }}
                   />
                 </div>
                 <div className="severity-card-footer">
-                  <span>Vung anh huong</span>
+                  <span>Vùng ảnh hưởng</span>
                   <strong>{severity.affectedPercentage.toFixed(1)}%</strong>
                 </div>
               </div>
@@ -293,12 +309,12 @@ const TomatoDiagnose = () => {
 
             {(results.overlay || results.heatmap) && (
               <div className="heatmap-card">
-                <h3>Grad-CAM Overlay</h3>
+                <h3>Vùng Bệnh Được Phát Hiện</h3>
                 <p className="heatmap-description">
-                  Ảnh gốc được phủ lớp heatmap để hiển thị vùng AI tập trung khi đưa ra kết quả.
+                  Vùng màu đánh dấu các pixel bất thường mà mô hình tập trung trên lá.
                 </p>
                 <div className="heatmap-image">
-                  <img src={`${api.defaults.baseURL}${results.overlay || results.heatmap}`} alt="Grad-CAM Overlay" />
+                  <img src={`${api.defaults.baseURL}${results.overlay || results.heatmap}`} alt="Vùng bệnh được phát hiện" />
                 </div>
               </div>
             )}
