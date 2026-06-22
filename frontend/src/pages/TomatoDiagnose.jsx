@@ -1,12 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
 import { useDiagnosis } from '../contexts/DiagnosisContext';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import './TomatoDiagnose.css';
 
 const TomatoDiagnose = () => {
-  const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
   const {
     selectedFile,
@@ -22,18 +20,10 @@ const TomatoDiagnose = () => {
     clearDiagnosis,
   } = useDiagnosis();
 
-  const [userId, setUserId] = useState('anonymous');
+  const [isDragging, setIsDragging] = useState(false);
+  const userId = isAuthenticated && user?._id ? user._id : 'anonymous';
 
-  useEffect(() => {
-    if (isAuthenticated && user?._id) {
-      setUserId(user._id);
-    } else {
-      setUserId('anonymous');
-    }
-  }, [isAuthenticated, user]);
-
-  const handleFileSelect = (e) => {
-    const file = e.target.files[0];
+  const selectFile = (file) => {
     if (!file) return;
 
     const validTypes = ['image/jpeg', 'image/jpg', 'image/png'];
@@ -47,10 +37,22 @@ const TomatoDiagnose = () => {
       return;
     }
 
+    if (preview) URL.revokeObjectURL(preview);
     setSelectedFile(file);
     setPreview(URL.createObjectURL(file));
     setResults(null);
     setError(null);
+  };
+
+  const handleFileSelect = (e) => {
+    selectFile(e.target.files[0]);
+    e.target.value = '';
+  };
+
+  const handleDrop = (event) => {
+    event.preventDefault();
+    setIsDragging(false);
+    if (!loading) selectFile(event.dataTransfer.files[0]);
   };
 
   const handleDiagnose = async () => {
@@ -110,21 +112,22 @@ const TomatoDiagnose = () => {
     }
   };
 
-  const handleClear = () => clearDiagnosis();
-  const handleViewHistory = () => navigate('/tomato-history');
+  const handleClear = () => {
+    if (preview) URL.revokeObjectURL(preview);
+    clearDiagnosis();
+  };
+  const formatFileSize = (bytes) => {
+    if (!bytes) return '0 KB';
+    return bytes >= 1024 * 1024
+      ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+      : `${Math.ceil(bytes / 1024)} KB`;
+  };
 
   const getSeverityColor = (confidence, isReliable) => {
     if (!isReliable) return '#525f6b';
     if (confidence >= 80) return '#1f7a4d';
     if (confidence >= 60) return '#9a6b11';
     return '#9b2c2c';
-  };
-
-  const getSeverityLabel = (confidence, isReliable) => {
-    if (!isReliable) return 'Độ tin cậy thấp, cần xem xét thêm';
-    if (confidence >= 80) return 'Độ tin cậy cao';
-    if (confidence >= 60) return 'Độ tin cậy trung bình';
-    return 'Độ tin cậy thấp';
   };
 
   const normalizeSeverity = (value) => {
@@ -149,65 +152,101 @@ const TomatoDiagnose = () => {
     <div className="tomato-diagnose-container">
       <div className="tomato-diagnose-header">
         <h1>Chẩn Đoán Bệnh Cà Chua</h1>
-        <p>Phân tích ảnh lá cà chua và trả kết quả đánh giá tự động.</p>
+        <p>Phát hiện bệnh và xác định vùng biểu hiện trên lá bằng mô hình YOLOv8.</p>
       </div>
 
-      <div className="tomato-diagnose-content">
+      <div className={`tomato-diagnose-content ${results ? 'has-results' : 'is-empty'}`}>
         <div className="upload-section">
           <div className="upload-card">
-            <h3>Nhập Ảnh Đầu Vào</h3>
-
-            <div className="user-input">
-              <label htmlFor="userId">User ID (tùy chọn)</label>
-              <input
-                type="text"
-                id="userId"
-                value={userId}
-                onChange={(e) => setUserId(e.target.value)}
-                disabled={isAuthenticated}
-                placeholder="Mặc định: anonymous"
-                className="user-id-input"
-              />
+            <div className="upload-card-heading">
+              <span className="upload-step">01</span>
+              <div>
+                <h3>Chọn ảnh lá cà chua</h3>
+                <p>Ảnh cận cảnh, đủ sáng sẽ cho kết quả tốt hơn.</p>
+              </div>
             </div>
 
-            <div className="file-input-wrapper">
+            <div
+              className={`file-input-wrapper ${isDragging ? 'is-dragging' : ''} ${preview ? 'has-preview' : ''}`}
+              onDragEnter={(event) => {
+                event.preventDefault();
+                if (!loading) setIsDragging(true);
+              }}
+              onDragOver={(event) => event.preventDefault()}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+            >
               <input
                 type="file"
                 id="tomato-file"
                 accept="image/jpeg,image/jpg,image/png"
                 onChange={handleFileSelect}
+                disabled={loading}
                 style={{ display: 'none' }}
               />
               <label
                 htmlFor="tomato-file"
                 className="file-input-label"
-                title={selectedFile ? selectedFile.name : 'Chọn ảnh JPG/PNG (tối đa 10MB)'}
+                title={selectedFile ? selectedFile.name : 'Chọn ảnh lá cà chua'}
               >
-                {selectedFile ? selectedFile.name : 'Chọn ảnh JPG/PNG (tối đa 10MB)'}
+                {preview ? (
+                  <img src={preview} alt="Ảnh lá cà chua đã chọn" className="preview-image" />
+                ) : (
+                  <span className="upload-placeholder">
+                    <span className="upload-placeholder-icon" aria-hidden="true">+</span>
+                    <strong>Kéo thả ảnh vào đây</strong>
+                    <span>hoặc nhấn để chọn từ thiết bị</span>
+                    <small>JPG, JPEG hoặc PNG · Tối đa 10 MB</small>
+                  </span>
+                )}
               </label>
             </div>
 
-            {preview && (
-              <div className="preview-section">
-                <img src={preview} alt="Preview" className="preview-image" />
+            {selectedFile && (
+              <div className="selected-file-info">
+                <div>
+                  <strong>{selectedFile.name}</strong>
+                  <span>{formatFileSize(selectedFile.size)} · Sẵn sàng phân tích</span>
+                </div>
+                <label htmlFor="tomato-file" className="btn-replace">Thay ảnh</label>
               </div>
             )}
 
             <div className="action-buttons">
               <button onClick={handleDiagnose} disabled={!selectedFile || loading} className="btn-diagnose">
-                {loading ? 'Đang phân tích...' : 'Chẩn đoán'}
+                {loading && <span className="button-spinner" aria-hidden="true" />}
+                {loading ? 'Đang phân tích...' : 'Chẩn đoán bệnh'}
               </button>
-              <button onClick={handleClear} disabled={loading} className="btn-clear">
-                Xóa
-              </button>
-              <button onClick={handleViewHistory} className="btn-history">
-                Lịch sử
+              <button onClick={handleClear} disabled={loading || !selectedFile} className="btn-clear">
+                Xóa ảnh
               </button>
             </div>
 
             {error && <div className="error-message">{error}</div>}
           </div>
         </div>
+
+        {!results && (
+          <section className="diagnose-guide" aria-label="Hướng dẫn chẩn đoán">
+            <div className="guide-badge">YOLOv8 · 10 lớp</div>
+            <h2>Ba bước để có kết quả rõ ràng</h2>
+            <div className="guide-steps">
+              <div className="guide-step">
+                <span>1</span>
+                <div><strong>Chụp cận cảnh</strong><p>Đặt lá ở trung tâm và hạn chế nền phức tạp.</p></div>
+              </div>
+              <div className="guide-step">
+                <span>2</span>
+                <div><strong>Kiểm tra ánh sáng</strong><p>Tránh ảnh quá tối, bị rung hoặc mất nét.</p></div>
+              </div>
+              <div className="guide-step">
+                <span>3</span>
+                <div><strong>Nhận kết quả</strong><p>Xem loại bệnh, vùng phát hiện và khuyến nghị tham khảo.</p></div>
+              </div>
+            </div>
+            <p className="screening-note">Kết quả dùng để hỗ trợ sàng lọc, không thay thế kết luận của chuyên gia.</p>
+          </section>
+        )}
 
         {results && (
           <div className="results-section fade-in">

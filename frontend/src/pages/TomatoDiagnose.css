@@ -1,7 +1,7 @@
 .tomato-diagnose-container {
-  max-width: 1180px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 28px 20px 44px;
+  padding: 34px 24px 52px;
 }
 
 .tomato-diagnose-header {
@@ -10,7 +10,7 @@
 
 .tomato-diagnose-header h1 {
   margin: 0;
-  font-size: 1.8rem;
+  font-size: clamp(1.85rem, 3vw, 2.35rem);
   font-weight: 650;
   color: var(--text);
 }
@@ -18,13 +18,19 @@
 .tomato-diagnose-header p {
   margin: 8px 0 0;
   color: var(--text-muted);
+  font-size: 1rem;
 }
 
 .tomato-diagnose-content {
   display: grid;
-  grid-template-columns: 340px 1fr;
-  gap: 20px;
+  grid-template-columns: minmax(400px, 0.9fr) minmax(0, 1.1fr);
+  gap: 28px;
   align-items: start;
+}
+
+.tomato-diagnose-content.has-results {
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 22px;
 }
 
 .upload-card,
@@ -42,51 +48,58 @@
 }
 
 .upload-card {
-  padding: 18px;
+  padding: 24px;
   position: sticky;
   top: 90px;
 }
 
+.upload-card-heading {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.upload-step {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 12px;
+  background: #eaf3f8;
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
 .upload-card h3 {
-  margin: 0 0 14px;
-  font-size: 1rem;
+  margin: 0;
+  font-size: 1.05rem;
   font-weight: 620;
 }
 
-.user-input {
-  margin-bottom: 12px;
-}
-
-.user-input label {
-  display: block;
-  margin-bottom: 6px;
+.upload-card-heading p {
+  margin: 5px 0 0;
+  line-height: 1.45;
   font-size: 0.86rem;
   color: var(--text-muted);
 }
 
-.user-id-input {
-  width: 100%;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 9px 10px;
-  background: var(--surface);
-  color: var(--text);
-}
-
 .file-input-label {
-  display: block;
+  display: grid;
+  place-items: center;
   width: 100%;
   max-width: 100%;
-  padding: 11px 12px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
+  min-height: 275px;
+  padding: 16px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 14px;
   background: var(--surface-soft);
   color: var(--text-muted);
-  font-size: 0.88rem;
   cursor: pointer;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
 }
 
 .file-input-wrapper {
@@ -94,19 +107,95 @@
   min-width: 0;
 }
 
-.file-input-label:hover {
+.file-input-label:hover,
+.file-input-wrapper.is-dragging .file-input-label {
   border-color: var(--primary);
   color: var(--text);
+  background: #eef6fa;
 }
 
-.preview-section {
-  margin-top: 12px;
+.file-input-wrapper.is-dragging .file-input-label {
+  transform: scale(1.01);
+}
+
+.upload-placeholder {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  text-align: center;
+}
+
+.upload-placeholder-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 16px;
+  background: #dcebf3;
+  color: var(--primary);
+  font-size: 2rem;
+  font-weight: 300;
+}
+
+.upload-placeholder strong {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.upload-placeholder span:not(.upload-placeholder-icon) {
+  font-size: 0.9rem;
+}
+
+.upload-placeholder small {
+  margin-top: 8px;
+  color: var(--text-soft);
+  font-size: 0.78rem;
 }
 
 .preview-image {
   width: 100%;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  height: 245px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.selected-file-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+.selected-file-info > div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.selected-file-info strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selected-file-info span {
+  color: var(--text-soft);
+  font-size: 0.76rem;
+}
+
+.btn-replace {
+  flex: 0 0 auto;
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .action-buttons {
@@ -116,18 +205,23 @@
 }
 
 .btn-diagnose,
-.btn-clear,
-.btn-history {
+.btn-clear {
   flex: 1;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  padding: 9px 10px;
-  font-size: 0.87rem;
+  min-height: 46px;
+  padding: 11px 14px;
+  font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .btn-diagnose {
+  flex: 1.65;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   background: var(--primary);
   color: #fff;
 }
@@ -136,24 +230,108 @@
   background: var(--primary-hover);
 }
 
-.btn-clear,
-.btn-history {
+.btn-clear {
   background: var(--surface-soft);
   border-color: var(--border);
   color: var(--text-muted);
 }
 
-.btn-clear:hover:not(:disabled),
-.btn-history:hover:not(:disabled) {
+.btn-clear:hover:not(:disabled) {
   border-color: var(--border-strong);
   color: var(--text);
 }
 
 .btn-diagnose:disabled,
-.btn-clear:disabled,
-.btn-history:disabled {
+.btn-clear:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.button-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: diagnose-spin 0.75s linear infinite;
+}
+
+.diagnose-guide {
+  min-height: 470px;
+  padding: 40px;
+  border: 1px solid #d8e4ea;
+  border-radius: var(--radius-md);
+  background: linear-gradient(145deg, #f9fcfd 0%, #edf5f8 100%);
+  box-shadow: var(--shadow-sm);
+}
+
+.guide-badge,
+.batch-empty-kicker {
+  display: inline-flex;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #dcecf3;
+  color: #285f7d;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.diagnose-guide h2 {
+  max-width: 430px;
+  margin: 18px 0 28px;
+  color: var(--text);
+  font-size: clamp(1.45rem, 2.4vw, 2rem);
+  line-height: 1.2;
+}
+
+.guide-steps {
+  display: grid;
+  gap: 18px;
+}
+
+.guide-step {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  gap: 13px;
+  align-items: start;
+}
+
+.guide-step > span {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #bfd4df;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.guide-step strong {
+  color: var(--text);
+}
+
+.guide-step p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.screening-note {
+  margin: 28px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid #d6e4ea;
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+@keyframes diagnose-spin {
+  to { transform: rotate(360deg); }
 }
 
 .error-message {
@@ -483,5 +661,14 @@
 
   .action-buttons {
     flex-direction: column;
+  }
+
+  .diagnose-guide {
+    min-height: 0;
+    padding: 24px;
+  }
+
+  .file-input-label {
+    min-height: 235px;
   }
 }

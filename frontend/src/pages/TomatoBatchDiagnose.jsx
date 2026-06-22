@@ -17,6 +17,7 @@ const TomatoBatchDiagnose = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [selectedResult, setSelectedResult] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const userId = isAuthenticated && user?._id ? user._id : 'anonymous';
 
@@ -146,7 +147,7 @@ const TomatoBatchDiagnose = () => {
       <div className="batch-diagnose-header">
         <div>
           <h1>Chẩn Đoán Hàng Loạt</h1>
-          <p>Upload 1-10 ảnh lá cà chua và xử lý song song có kiểm soát.</p>
+          <p>Phân tích đồng thời tối đa 10 ảnh lá cà chua bằng mô hình YOLOv8.</p>
         </div>
         <div className="batch-tabs">
           <button type="button" onClick={() => navigate('/tomato-diagnose')}>
@@ -160,7 +161,20 @@ const TomatoBatchDiagnose = () => {
 
       <div className="batch-diagnose-layout">
         <aside className="batch-sidebar-panel">
-          <label className={`batch-dropzone ${loading ? 'disabled' : ''}`}>
+          <label
+            className={`batch-dropzone ${loading ? 'disabled' : ''} ${isDragging ? 'is-dragging' : ''}`}
+            onDragEnter={(event) => {
+              event.preventDefault();
+              if (!loading) setIsDragging(true);
+            }}
+            onDragOver={(event) => event.preventDefault()}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setIsDragging(false);
+              if (!loading) addFiles(event.dataTransfer.files);
+            }}
+          >
             <input
               type="file"
               accept="image/jpeg,image/jpg,image/png"
@@ -171,9 +185,21 @@ const TomatoBatchDiagnose = () => {
                 event.target.value = '';
               }}
             />
-            <span>Chọn ảnh JPG/PNG</span>
-            <small>{files.length}/{MAX_FILES} ảnh đã chọn</small>
+            <span className="batch-dropzone-icon" aria-hidden="true">+</span>
+            <strong>Kéo thả nhiều ảnh vào đây</strong>
+            <span>hoặc nhấn để chọn từ thiết bị</span>
+            <small>JPG, JPEG hoặc PNG · Tối đa 10 MB mỗi ảnh</small>
           </label>
+
+          <div className="batch-selection-heading">
+            <div>
+              <strong>Ảnh đã chọn</strong>
+              <span>{files.length}/{MAX_FILES}</span>
+            </div>
+            <div className="batch-capacity" aria-hidden="true">
+              <span style={{ width: `${(files.length / MAX_FILES) * 100}%` }} />
+            </div>
+          </div>
 
           <div className="batch-thumb-grid">
             {previews.map((preview, index) => (
@@ -188,7 +214,8 @@ const TomatoBatchDiagnose = () => {
 
           <div className="batch-actions">
             <button type="button" className="batch-primary" disabled={!files.length || loading} onClick={diagnoseBatch}>
-              {loading ? 'Đang chẩn đoán...' : 'Chẩn đoán'}
+              {loading && <span className="button-spinner" aria-hidden="true" />}
+              {loading ? 'Đang chẩn đoán...' : `Chẩn đoán ${files.length || ''} ảnh`}
             </button>
             <button type="button" disabled={loading || !files.length} onClick={clearAll}>
               Xóa hết
@@ -208,8 +235,17 @@ const TomatoBatchDiagnose = () => {
         <main className="batch-results-panel">
           {!results && !loading && (
             <div className="batch-empty-state">
-              <h2>Chưa có kết quả</h2>
-              <p>Chọn nhiều ảnh ở bên trái rồi bấm chẩn đoán.</p>
+              <div className="batch-empty-visual" aria-hidden="true">
+                <span>01</span><span>02</span><span>03</span>
+              </div>
+              <span className="batch-empty-kicker">Xử lý hàng loạt</span>
+              <h2>So sánh nhiều lá trong một lần chạy</h2>
+              <p>Chọn từ 1 đến 10 ảnh. Hệ thống xử lý song song và vẫn trả kết quả cho các ảnh hợp lệ nếu một ảnh trong nhóm gặp lỗi.</p>
+              <div className="batch-benefits">
+                <span>Giới hạn 10 ảnh</span>
+                <span>Kết quả từng ảnh</span>
+                <span>Cho phép thành công một phần</span>
+              </div>
             </div>
           )}
 
